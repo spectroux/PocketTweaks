@@ -51,7 +51,7 @@ jobs:
           interface=$(tr -d '\r' < PocketTweaks/PocketTweaks.toc | sed -n 's/^## Interface: *\([0-9]*\).*/\1/p')
           patch="$((interface / 10000)).$((interface / 100 % 100)).$((interface % 100))"
           jq -n --arg label "${GITHUB_REF_NAME#v}" --arg patch "$patch" --rawfile notes notes.md \
-            '{label: $label, supported_forever_patches: [$patch], stability: "stable", changelog: $notes}' > wago.json
+            '{label: $label, supported_forever_patches: [$patch], stability: "beta", changelog: $notes}' > wago.json
           curl -sS --fail-with-body -H "Authorization: Bearer $WAGO_API_TOKEN" -H "Accept: application/json" \
             -F "metadata=<wago.json" -F "file=@PocketTweaks-${GITHUB_REF_NAME#v}-forever.zip;type=application/zip" \
             "https://addons.wago.io/api/projects/$id/version"
@@ -69,7 +69,7 @@ jobs:
             jq --arg patch "$patch" 'map(select(.gameVersionTypeID == 88568 and .name == $patch)) | .[0].id // empty')
           if [ -z "$version" ]; then echo "CurseForge has no Forever $patch."; exit 1; fi
           jq -n --arg name "Pocket Tweaks ${GITHUB_REF_NAME#v}" --argjson version "$version" --rawfile notes notes.md \
-            '{displayName: $name, gameVersions: [$version], releaseType: "release", changelogType: "markdown", changelog: $notes}' > curse.json
+            '{displayName: $name, gameVersions: [$version], releaseType: "beta", changelogType: "markdown", changelog: $notes}' > curse.json
           curl -sS --fail-with-body -H "X-Api-Token: $CF_API_KEY" -F "metadata=<curse.json" \
             -F "file=@PocketTweaks-${GITHUB_REF_NAME#v}-forever.zip;type=application/zip" "$site/api/projects/$id/upload-file"
         env:

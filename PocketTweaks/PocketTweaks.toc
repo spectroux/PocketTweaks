@@ -5,6 +5,7 @@
 ## Version: 0.6.1
 ## OptionalDeps: EllesmereUI, Spy, SkyborneLeyLineConvergenceMarker, ForeverCDs
 ## SavedVariables: PocketTweaksDB
+## X-Wago-ID: aN08XPNj
 ## IconTexture: Interface\AddOns\PocketTweaks\Media\icon
 ## AddonCompartmentFunc: PocketTweaks_Open
 
