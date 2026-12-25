@@ -1,8 +1,15 @@
 # Changelog
 
-## 0.6.1 (beta)
+## 0.7.0 (beta)
 
-First public release: 39 tweaks, each off until ticked.
+First public release: 40 tweaks, each off until ticked.
+
+- Character window: your gear, enchants, stats, sets and titles in a window of its own, in place of the game's. It has had weeks of use beside EllesmereUI and none without it.
+- Trinkets goes by a usual boss order in a raid until you set your own with `/pt trinkets order`, and learns the order you pull in.
+
+## 0.6.1
+
+Not released.
 
 Fixed from a second code review:
 

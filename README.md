@@ -54,6 +54,7 @@ It needs no other add-on. A few tweaks add something when another add-on is ther
 
 | Tweak | What it does |
 | --- | --- |
+| Character window | A character window of its own in place of the game's: your gear down both sides of your model with item levels and enchants, a red line where an enchant is missing, your stats, sets and titles. |
 | Trade chat filter | Hides repeats, guild adverts, boosts and gold sellers in Trade. |
 | Quick buyout | Buys the cheapest listing of an item in the auction house with one press. |
 | Bags to the bank and back | Empties your bags into the bank, and brings the same things back to the same slots. |

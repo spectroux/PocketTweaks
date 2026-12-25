@@ -50,6 +50,7 @@ World and chat
   Portal timer
   Guild names in the open
   Camera distance
+  Character window         your gear, enchants, stats, sets and titles in one clean window
   Durability figure
   Hide the dead minimap button
 

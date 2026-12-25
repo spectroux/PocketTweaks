@@ -69,7 +69,7 @@ ns.ui = ui
 local GROUPS = {
     { key = "consumables", label = "Consumables", mods = { "ammo", "restock" } },
     { key = "combat", label = "Combat", mods = { "trinkets", "castlist", "clearcast", "barrage", "focus", "pvpfocus", "threatwarn", "release", "spirit", "partydeath", "dispelsay", "dispels", "combatsay" } },
-    { key = "world", label = "World and chat", mods = { "leyline", "camera", "trade", "crates", "minidock" } },
+    { key = "world", label = "World and chat", mods = { "leyline", "camera", "trade", "sheet", "crates", "minidock" } },
     { key = "account", label = "System", mods = { "sound", "hitch" } },
 }
 ui.GROUPS = GROUPS        -- an addon that adds tweaks may add their keys to a group's list, or a group of its own
