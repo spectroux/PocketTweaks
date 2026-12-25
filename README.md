@@ -4,6 +4,10 @@ Small tweaks for World of Warcraft Forever, in one window. Every tweak is off un
 
 by spectroux
 
+![The pop-up as the trinket pair changes](pictures/trinket-toast.png)
+
+![Chat lines as the pair is swapped on leaving and entering a city](pictures/trinket-chat.png)
+
 ## Install
 
 1. Download the zip from the [latest release](https://github.com/spectroux/PocketTweaks/releases/latest).
