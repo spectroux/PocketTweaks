@@ -1,11 +1,13 @@
 # Changelog
 
-## 0.7.0 (beta)
+## 0.7.1 (beta)
 
-First public release: 40 tweaks, each off until ticked.
+First public release: 39 tweaks, each off until ticked.
 
-- Character window: your gear, enchants, stats, sets and titles in a window of its own, in place of the game's. It has had weeks of use beside EllesmereUI and none without it.
+- Character window: your gear, enchants, stats, sets and titles in a window of its own, in place of the game's. It has had weeks of use beside EllesmereUI and very little without it.
 - Trinkets goes by a usual boss order in a raid until you set your own with `/pt trinkets order`, and learns the order you pull in.
+- In the window, a row under the mouse says whether a click on its name opens settings.
+- The ForeverCDs look has left: it belongs with a UI pack.
 
 ## 0.6.1
 
@@ -17,7 +19,7 @@ Fixed from a second code review:
 - Quick buyout gives its key back as a fight starts
 - Trinkets switched off and on again during a fight no longer waits for another fight to end before it swaps
 - Threat warning and the Undermine Real reminder join the lines that make room for each other
-- Less work while off: the Leyline reminder, and the ForeverCDs look's hidden headings
+- Less work while off: the Leyline reminder
 
 ## 0.6.0
 
@@ -45,7 +47,6 @@ Tester build. New, with the least time in game so far:
 - Enemy cast list, with the target's name in class colour and YOU in red for a cast at you
 - Group death alert, Dispel and purge messages, +Combat and -Combat
 - Trinkets for every class: your own pairs by boss, place and kind of enemy, a boss order for Hyjal Summit and the Barrow Deeps, swap or remind
-- ForeverCDs look
 - Dispel list (the 40-player half and range fading are untried)
 - Crafting cooldowns: click the line to make the craft (twice with the profession window closed)
 

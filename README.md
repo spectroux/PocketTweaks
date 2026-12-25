@@ -4,6 +4,10 @@ Small tweaks for World of Warcraft Forever, in one window. Every tweak is off un
 
 by spectroux
 
+![The Character window: gear with item levels and enchants, stats, sets and titles](pictures/character-window.png)
+
+![The Pocket Tweaks window with its list of tweaks](pictures/window.png)
+
 ![The pop-up as the trinket pair changes](pictures/trinket-toast.png)
 
 ![Chat lines as the pair is swapped on leaving and entering a city](pictures/trinket-chat.png)
@@ -39,7 +43,6 @@ It needs no other add-on. A few tweaks add something when another add-on is ther
 | Battleground release | Releases your spirit for you in a battleground. |
 | Spirit healer countdown | In a battleground, the seconds to the next resurrection while you wait as a ghost. |
 | Ask for a cooldown | Needs [ForeverCDs](https://github.com/42ndDesign/ForeverCDs). A click on one of its rows whispers that player for the spell. You choose the words. |
-| ForeverCDs look | Needs ForeverCDs. A flat, class-coloured look for its window, with each player kept in one place. |
 | Mage: Clearcasting | Names the dearest spell to give the free cast to. |
 | Mage: Missile Barrage sound, Heating Up sound, Cone of Cold sound | A sound at the moment each one matters. |
 
@@ -92,7 +95,7 @@ Bugs and ideas: [discord.gg/4pSBaJEktU](https://discord.gg/4pSBaJEktU), in the a
 
 ## Credits and licence
 
-Ask for a cooldown and ForeverCDs look work beside [ForeverCDs](https://github.com/42ndDesign/ForeverCDs) by 42nd Design (MIT) and hold none of its code. The idea for Restock comes from the Restocker add-on. The code here is this add-on's own.
+Ask for a cooldown works beside [ForeverCDs](https://github.com/42ndDesign/ForeverCDs) by 42nd Design (MIT) and holds none of its code. The idea for Restock comes from the Restocker add-on. The code here is this add-on's own.
 
 MIT. See [LICENSE](LICENSE).
 

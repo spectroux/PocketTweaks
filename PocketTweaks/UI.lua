@@ -10,6 +10,7 @@
 -- tweak does not jump out from under the pointer as it is ticked.
 --
 -- A module describes its own controls and this file only draws them:
+-- An entry with hide = function() ... end is left out while that returns true.
 --     M.name = "Short name"     M.desc = "A sentence or two."     M.class = "MAGE" (a class it is for, if only one)
 --     M.options = {
 --       { type = "toggle", label = "...", get = function() end, set = function(on) end },
@@ -868,8 +869,15 @@ local function MakeRow(m)
     r:SetScript("OnClick", function()
         if selected == m then ui.Close() else Select(m) end
     end)
-    r:SetScript("OnEnter", function(self) self.hover:Show() end)
-    r:SetScript("OnLeave", function(self) self.hover:Hide() end)
+    -- under the mouse the row says what a click on its name opens
+    r:SetScript("OnEnter", function(self)
+        self.hover:Show()
+        self.tag:SetText(selected == m and "close" or ((m.options or m.BuildOptions) and "settings" or "about"))
+    end)
+    r:SetScript("OnLeave", function(self)
+        self.hover:Hide()
+        self.tag:SetText(type(m.class) == "string" and m.class:lower() or "")
+    end)
     r:Hide()
     return r
 end
@@ -962,7 +970,7 @@ function ui.Layout()
         local opts = m.options
         if not opts or #opts == 0 then Put(body.none, 22, INSET) end
         for _, o in ipairs(opts or {}) do
-            if make[o.type] then
+            if make[o.type] and not (type(o.hide) == "function" and o.hide()) then
                 local row = Acquire(o.type, body.content)
                 row.opt = o
                 row.tip = o.tip

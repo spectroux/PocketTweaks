@@ -7,8 +7,8 @@ Small tweaks for World of Warcraft Forever, in one window. Every tweak is off un
   /pt <tweak>    a tweak's own commands, for example /pt trinkets
 
 It needs no other add-on. A few tweaks add something when another add-on is there:
-EllesmereUI (Durability can switch off its low durability text), ForeverCDs (Ask for a cooldown and
-ForeverCDs look need it), Spy (Trinkets hears of enemy players from it) and Skyborne Leyline &
+EllesmereUI (Durability can switch off its low durability text), ForeverCDs (Ask for a cooldown
+needs it), Spy (Trinkets hears of enemy players from it) and Skyborne Leyline &
 Convergence Marker (Leyline reminder hears of nearby leylines from it).
 
 WHAT IS IN IT
@@ -30,7 +30,6 @@ Combat
   Battleground release
   Spirit healer countdown  seconds to the next resurrection in a battleground
   Ask for a cooldown       click a ForeverCDs row to whisper that player for the spell
-  ForeverCDs look          a flat, class-coloured look for its window
   Mage: Clearcasting, Missile Barrage sound, Heating Up sound, Cone of Cold sound
 
 Consumables
