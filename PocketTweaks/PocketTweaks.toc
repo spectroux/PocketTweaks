@@ -1,0 +1,54 @@
+## Interface: 16001, 120100
+## Title: |cff7fd4ffPocket|r Tweaks
+## Notes: Small tweaks in one place, each one off until you tick it. /pt opens the window.
+## Author: spectroux
+## Version: 0.6.1
+## OptionalDeps: EllesmereUI, Spy, SkyborneLeyLineConvergenceMarker, ForeverCDs
+## SavedVariables: PocketTweaksDB
+## IconTexture: Interface\AddOns\PocketTweaks\Media\icon
+## AddonCompartmentFunc: PocketTweaks_Open
+
+Core.lua
+Stack.lua
+FocusTank.lua
+ThreatWarn.lua
+Clearcast.lua
+Barrage.lua
+HeatSound.lua
+Leyline.lua
+TradeFilter.lua
+SoundDevice.lua
+Release.lua
+SpiritTimer.lua
+Camera.lua
+Restock.lua
+Ammo.lua
+Hitch.lua
+Crates.lua
+Real.lua
+Landing.lua
+WorldText.lua
+ConeCue.lua
+Portal.lua
+GuildNames.lua
+Cloth.lua
+CraftCD.lua
+QuickBuy.lua
+StackTip.lua
+BankAll.lua
+Durability.lua
+TrinketData.lua
+Trinkets.lua
+Interrupted.lua
+LowHealth.lua
+SayLine.lua
+CombatSay.lua
+DispelSay.lua
+DispelList.lua
+PartyDeath.lua
+CastList.lua
+AskCD.lua
+CdLook.lua
+MinimapButton.lua
+MiniDock.lua
+UI.lua

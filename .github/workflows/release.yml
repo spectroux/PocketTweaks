@@ -1,0 +1,76 @@
+# A tag such as v0.4.1, pushed or made with a release on the website, tests the addon, zips it and puts it on the Releases page.
+# The zip's name ends in -forever, by which WowUp knows which game it is for. It goes to Wago Addons too, once the .toc has
+# an X-Wago-ID line and the repository a WAGO_API_TOKEN secret, and to CurseForge with an X-Curse-Project-ID line and a
+# CF_API_KEY secret.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install lupa
+      - run: python test/pocket_test.py
+      - run: python test/dispels_test.py
+      - run: python test/minidock_test.py
+      - run: python test/picks_test.py
+      - name: The tag and the addon's version are the same
+        run: |
+          grep -qx "## Version: ${GITHUB_REF_NAME#v}" PocketTweaks/PocketTweaks.toc
+      - name: The zip, with the licence in it
+        run: |
+          cp LICENSE PocketTweaks/LICENSE.txt
+          zip -r "PocketTweaks-${GITHUB_REF_NAME#v}-forever.zip" PocketTweaks
+      - name: The changelog's part for this version is the release's text
+        run: awk -v v="## ${GITHUB_REF_NAME#v}" '$0 == v {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > notes.md
+      - name: Publish, or add the zip to a release already made on the website
+        run: |
+          zip="PocketTweaks-${GITHUB_REF_NAME#v}-forever.zip"
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$zip" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$zip" --title "Pocket Tweaks ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Wago Addons, where it is set up
+        run: |
+          id=$(tr -d '\r' < PocketTweaks/PocketTweaks.toc | sed -n 's/^## X-Wago-ID: *//p')
+          if [ -z "$id" ] || [ -z "$WAGO_API_TOKEN" ]; then echo "Not set up, skipped."; exit 0; fi
+          interface=$(tr -d '\r' < PocketTweaks/PocketTweaks.toc | sed -n 's/^## Interface: *\([0-9]*\).*/\1/p')
+          patch="$((interface / 10000)).$((interface / 100 % 100)).$((interface % 100))"
+          jq -n --arg label "${GITHUB_REF_NAME#v}" --arg patch "$patch" --rawfile notes notes.md \
+            '{label: $label, supported_forever_patches: [$patch], stability: "stable", changelog: $notes}' > wago.json
+          curl -sS --fail-with-body -H "Authorization: Bearer $WAGO_API_TOKEN" -H "Accept: application/json" \
+            -F "metadata=<wago.json" -F "file=@PocketTweaks-${GITHUB_REF_NAME#v}-forever.zip;type=application/zip" \
+            "https://addons.wago.io/api/projects/$id/version"
+        env:
+          WAGO_API_TOKEN: ${{ secrets.WAGO_API_TOKEN }}
+      - name: CurseForge, where it is set up
+        run: |
+          id=$(tr -d '\r' < PocketTweaks/PocketTweaks.toc | sed -n 's/^## X-Curse-Project-ID: *//p')
+          if [ -z "$id" ] || [ -z "$CF_API_KEY" ]; then echo "Not set up, skipped."; exit 0; fi
+          site="${CF_SITE:-https://wow.curseforge.com}"
+          interface=$(tr -d '\r' < PocketTweaks/PocketTweaks.toc | sed -n 's/^## Interface: *\([0-9]*\).*/\1/p')
+          patch="$((interface / 10000)).$((interface / 100 % 100)).$((interface % 100))"
+          # 88568 is CurseForge's number for the Forever family of versions
+          version=$(curl -sS --fail-with-body -H "X-Api-Token: $CF_API_KEY" "$site/api/game/wow/versions" |
+            jq --arg patch "$patch" 'map(select(.gameVersionTypeID == 88568 and .name == $patch)) | .[0].id // empty')
+          if [ -z "$version" ]; then echo "CurseForge has no Forever $patch."; exit 1; fi
+          jq -n --arg name "Pocket Tweaks ${GITHUB_REF_NAME#v}" --argjson version "$version" --rawfile notes notes.md \
+            '{displayName: $name, gameVersions: [$version], releaseType: "release", changelogType: "markdown", changelog: $notes}' > curse.json
+          curl -sS --fail-with-body -H "X-Api-Token: $CF_API_KEY" -F "metadata=<curse.json" \
+            -F "file=@PocketTweaks-${GITHUB_REF_NAME#v}-forever.zip;type=application/zip" "$site/api/projects/$id/upload-file"
+        env:
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}

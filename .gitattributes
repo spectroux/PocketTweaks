@@ -1,0 +1,5 @@
+* text=auto
+PocketTweaks/README.txt text eol=crlf
+*.ogg binary
+*.png binary
+*.tga binary

@@ -1,0 +1,7 @@
+<Bindings>
+    <!-- Pocket Tweaks' key bindings. The game loads this file by itself: it is not in the .toc.
+         CLICK PocketTweaksCrateFill: press the Waylaid crate button (Crates.lua names it).
+         CLICK PocketTweaksPvpFocus: focus the enemy player you target (FocusTank.lua names it). -->
+    <Binding name="CLICK PocketTweaksCrateFill:LeftButton" header="POCKETTWEAKS" category="ADDONS"/>
+    <Binding name="CLICK PocketTweaksPvpFocus:LeftButton" category="ADDONS"/>
+</Bindings>
