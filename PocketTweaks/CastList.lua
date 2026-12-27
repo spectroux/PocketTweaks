@@ -257,8 +257,7 @@ local function FindKick()
     hasKick = false
     for id in pairs(KICKS) do
         for _, pet in ipairs({ false, true }) do
-            local ok, known = pcall(IsSpellKnown, id, pet)
-            if ok and ns.plain(known) and known then hasKick = true return end
+            if ns.Knows(id, pet) then hasKick = true return end
         end
     end
 end

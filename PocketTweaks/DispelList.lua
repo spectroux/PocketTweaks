@@ -58,8 +58,7 @@ local function Calm(key, fn)
 end
 
 local function Known(id)
-    local ok, yes = pcall(IsPlayerSpell, id)
-    return ok and ns.plain(yes) and yes == true
+    return ns.Knows(id)
 end
 
 local function FindCasts()
@@ -103,6 +102,15 @@ local function Words(parent, colour)
     return fs
 end
 
+-- For a UI pack: a place of its own for the list, and a hand in each row's look. Neither changes a row's size or
+-- its button, and a place the player dragged the list to still wins.
+local home, look, drawn = nil, nil, {}
+local function Look(row)
+    if not look then return end
+    local ok, err = pcall(look, row)
+    if not ok then M.lookErr = tostring(err) end
+end
+
 -- A row's look, from the top left corner of `host`. Returns its icon, name and time.
 local function Draw(host)
     local back = host:CreateTexture(nil, "BACKGROUND")
@@ -124,6 +132,9 @@ local function Draw(host)
     name:SetPoint("TOPLEFT", ICON + 11, -6)
     name:SetWidth(W - ICON - 11 - 38)
     name:SetJustifyH("LEFT")
+    local row = { host = host, back = back, edge = edge, icon = icon, name = name, time = time, w = W, h = H }
+    drawn[#drawn + 1] = row
+    Look(row)
     return icon, name, time
 end
 
@@ -211,12 +222,11 @@ local function Drive()
 end
 
 local function Place()
-    if not root then return end
     local s = Size() / 100
-    for _, f in ipairs({ root, sample }) do
+    for _, f in pairs({ root = root, sample = sample }) do       -- the sample is there before the list has ever been on
         f:SetScale(s)
         f:ClearAllPoints()
-        f:SetPoint("TOPLEFT", UIParent, "CENTER", (tonumber(M.db.x) or X) / s, (tonumber(M.db.y) or Y) / s)
+        f:SetPoint("TOPLEFT", UIParent, "CENTER", (tonumber(M.db.x) or (home and home.x) or X) / s, (tonumber(M.db.y) or (home and home.y) or Y) / s)
     end
 end
 
@@ -329,6 +339,19 @@ function M.Sample(on)
     if not sample then return end
     untilTime = on and GetTime() + 3600 or nil
     Sampling()
+end
+
+-- Where the list stands until the player moves it: x and y as X and Y above. SetHome() goes back to those.
+function M.SetHome(x, y)
+    x, y = tonumber(x), tonumber(y)
+    home = x and y and { x = x, y = y } or nil
+    Calm("place", Place)
+end
+
+-- fn(row) is called for every row there is and every one made later: { host, back, edge, icon, name, time, w, h }.
+function M.SetLook(fn)
+    look = type(fn) == "function" and fn or nil
+    if look then Calm("look", function() for _, row in ipairs(drawn) do Look(row) end end) end
 end
 
 local function Move()

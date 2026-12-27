@@ -141,7 +141,7 @@ local function Watch(b)
     hooksecurefunc(b, "SetPoint", function() if not ours and held[b] then dirty = true end end)
     hooksecurefunc(b, "SetParent", function() if not ours and held[b] then dirty = true end end)
     hooksecurefunc(b, "Hide", function() if not ours and held[b] then held[b].unwanted = true; dirty = true end end)
-    hooksecurefunc(b, "Show", function() if not ours and held[b] then held[b].unwanted = nil; dirty = true end end)
+    hooksecurefunc(b, "Show", function() if not ours and held[b] then held[b].unwanted = nil; held[b].shown = true; dirty = true end end)      -- shown since: given back shown
 end
 
 local function Release(b)

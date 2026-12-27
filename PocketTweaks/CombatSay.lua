@@ -22,7 +22,7 @@ local function Say(entering)
 end
 
 function M:Init()
-    line = ns.Line(M, { name = "PocketTweaksCombatSay", at = { "CENTER", 0, 54 }, size = 14, hold = 2.5,
+    line = ns.Line(M, { name = "PocketTweaksCombatSay", at = { "CENTER", 0, 54 }, size = 18, hold = 2.5,
                         sample = function() Say(true); C_Timer.After(1.5, function() Say(false) end) end })
     listener = CreateFrame("Frame")
     listener:SetScript("OnEvent", function(_, event) if M.on then Say(event == "PLAYER_REGEN_DISABLED") end end)

@@ -38,7 +38,7 @@ RegisterStateDriver=function(f,_,r) guard(f) DRIVE[f]=r end
 UnitExists=function(u) return NAMES[u]~=nil end UnitName=function(u) return NAMES[u] and NAMES[u][1] end
 UnitClass=function(u) return "x",NAMES[u] and NAMES[u][2] end UnitIsUnit=function(a,b) return a==b end
 UnitInRange=function(u) return u~="party1" end RAID_CLASS_COLORS={}
-ns={plain=function() return true end,say=function(s) said[#said+1]=s end,Module=function(k,t) M={key=k,db={},on=false} return M end}
+ns={Knows=function(i) return IsPlayerSpell(i) == true end,plain=function() return true end,say=function(s) said[#said+1]=s end,Module=function(k,t) M={key=k,db={},on=false} return M end}
 function Fire(e) for _,f in ipairs(frames) do if f.ev[e] then f.scripts.OnEvent(f,e) end end end
 function Count(k) local n=0 for _,f in ipairs(frames) do if f.kind==k then n=n+1 end end return n end
 ''')
@@ -49,6 +49,7 @@ n=0
 def t(name,code):
     global n; L.execute(code); n+=1; print('ok',name)
 t('off: nothing is made','M:Init() Tick() assert(Count("AuraContainer")==0 and not M._test.Root())')
+t('off: the sample still has a place to show at','M.Sample(true) local f=M._test.Sample() assert(f and f.shown and f.x==-480 and f.y==80,tostring(f and f.x)) M.Sample(false) assert(not f.shown)')
 t('on in a fight: waits','COMBAT=true M.on=true M:Toggled() Tick() assert(Count("AuraContainer")==0) COMBAT=false Fire("PLAYER_REGEN_ENABLED") Tick() assert(Count("AuraContainer")==5) assert(not M.rowErr,M.rowErr)')
 t('rows hang from each other','local r=M._test.Halves().party.rows for i=2,5 do assert(r[i].container.rel==r[i-1].container) end')
 t('buttons cast on their person','local b=M._test.Halves().party.rows[2].button assert(b.attr.unit=="party1" and b.attr.spell1=="Spell475" and b.attr.type2==nil)')
@@ -63,4 +64,7 @@ t('list returns after a fight cut moving short','local h=M._test.Halves() assert
 t('off in a fight: hidden when it ends','COMBAT=true M.on=false M:Toggled() COMBAT=false Fire("PLAYER_REGEN_ENABLED") local h=M._test.Halves() assert(DRIVE[h.raid.holder]=="hide" and DRIVE[h.party.holder]=="hide" and TICKSTOP)')
 t('no dispel known: hidden','KNOWN={} M.on=true M:Toggled() assert(DRIVE[M._test.Halves().raid.holder]=="hide" and M:Status():find("no dispel learned"))')
 t('learned: comes on','KNOWN={[475]=true} Fire("SPELLS_CHANGED") Tick() assert(DRIVE[M._test.Halves().raid.holder]:find("show"))')
+t('a look of its own reaches every row there is, and a fault in it harms nothing','SEEN=0 M.SetLook(function(r) SEEN=SEEN+1 assert(r.host and r.back and r.edge and r.icon and r.name and r.time and r.w==190 and r.h==26) end) assert(SEEN>=46,SEEN) M.SetLook(function() error("x") end) assert(M.lookErr) M.SetLook(nil)')
+t('a look in a fight waits for its end','SEEN=0 COMBAT=true M.SetLook(function() SEEN=SEEN+1 end) assert(SEEN==0) COMBAT=false Fire("PLAYER_REGEN_ENABLED") Tick() assert(SEEN>=46,SEEN)')
+t('a home for the list: used until the player moves it','M.db.x,M.db.y,M.db.size=nil,nil,nil M.SetHome(-300,-120) local r=M._test.Root() assert(r.x==-300 and r.y==-120,tostring(r.x)) M.db.x,M.db.y=-780,180 M.SetHome(-300,-120) assert(r.x==-780 and r.y==180) M.db.x,M.db.y=nil,nil M.SetHome() assert(r.x==-480 and r.y==80)')
 print(n,'pass')

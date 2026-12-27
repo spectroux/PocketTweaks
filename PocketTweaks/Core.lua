@@ -51,6 +51,22 @@ function ns.plain(v)
     return not (issecretvalue and issecretvalue(v))
 end
 
+-- Whether this character (or, with pet, its pet) knows a spell. The game's newer call is asked first: the older
+-- two live in a file the game loads only while its "deprecated functions" setting is on. False where it will not say.
+function ns.Knows(id, pet)
+    local function ask(fn, ...)
+        if type(fn) ~= "function" then return false end
+        local ok, yes = pcall(fn, ...)
+        return ok and ns.plain(yes) and yes == true
+    end
+    local book = type(C_SpellBook) == "table" and C_SpellBook.IsSpellKnown
+    if pet then
+        local bank = type(Enum) == "table" and type(Enum.SpellBookSpellBank) == "table" and Enum.SpellBookSpellBank.Pet or 1
+        return ask(book, id, bank) or ask(IsSpellKnown, id, true)
+    end
+    return ask(book, id) or ask(IsPlayerSpell, id) or ask(IsSpellKnown, id)
+end
+
 -- In a dungeon, a raid, a battleground or any other instance.
 function ns.Inside()
     if type(IsInInstance) ~= "function" then return false end

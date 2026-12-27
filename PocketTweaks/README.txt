@@ -46,6 +46,7 @@ World and chat
   Camera distance
   Character window         your gear, enchants, stats, sets and titles in one clean window
   Durability figure
+  Minimap button dock      other add-ons' minimap buttons in one row under the minimap
 
 System
   Graphics presets         one click for speed or a balance, one click to go back

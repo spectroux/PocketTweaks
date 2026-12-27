@@ -120,7 +120,12 @@ local function Call(fn, ...)
     if type(fn) ~= "function" then return nil end
     return Pack(pcall(fn, ...))
 end
-local function Num(v) return (type(v) == "number" and plain(v)) and v or 0 end
+local hid = false                           -- a number the game would not show went into the row being made
+local function Num(v)
+    if type(v) == "number" and plain(v) then return v end
+    if v ~= nil and not plain(v) then hid = true end
+    return 0
+end
 local function Hex(c)
     local function b(x) return math.floor(x * 255 + 0.5) end
     return ("|cff%02x%02x%02x"):format(b(c[1]), b(c[2]), b(c[3]))
@@ -464,7 +469,12 @@ end
 local function StatItems()
     local list = {}
     local function head(t) list[#list + 1] = { kind = "head", label = t } end
-    local function stat(label, value, color, tip) list[#list + 1] = { kind = "stat", label = label, value = value, color = color, tip = tip } end
+    -- a row made from a number the game hid shows a dash: a 0 there would read as a fact
+    local function stat(label, value, color, tip)
+        if hid then value, color, tip, hid = "-", C.dim, nil, false end
+        list[#list + 1] = { kind = "stat", label = label, value = value, color = color, tip = tip }
+    end
+    hid = false
     head("General")
     stat("Health", Big(Num(Call(UnitHealthMax, "player"))))
     local pt, token = Call(UnitPowerType, "player")
@@ -1802,11 +1812,22 @@ local function Panel() return type(UIPanelWindows) == "table" and UIPanelWindows
 -- with it. As the fight ends the game's is put away properly and this one handed to the game's left-hand place again.
 local function Fighting() return InCombatLockdown and InCombatLockdown() and true or false end
 
+-- Shown plainly, the game's panel code does not know the window, so Escape would pass it by: for that while its
+-- name is on the game's list of windows Escape closes, and off it again once the game looks after it.
+local function Escape(on)
+    if type(UISpecialFrames) ~= "table" then return end
+    for i = #UISpecialFrames, 1, -1 do
+        if UISpecialFrames[i] == NAME then table.remove(UISpecialFrames, i) end
+    end
+    if on then UISpecialFrames[#UISpecialFrames + 1] = NAME end
+end
+
 local function Open()
     if not M.on then return end
     Build()
     if S.win:IsShown() then Draw() return end
     if Panel() and ShowUIPanel and not Fighting() then ShowUIPanel(S.win) else S.plain = Fighting(); S.win:Show() end
+    Escape(S.plain == true)
     Dress()
     Draw()
     C_Timer.After(1.5, Soon)                    -- what the game had yet to load is there by then
@@ -1833,6 +1854,9 @@ local function AfterFight()
         if S.win and S.win:IsShown() and Panel() and ShowUIPanel then
             S.win:Hide()
             ShowUIPanel(S.win)
+            Escape(false)
+        elseif not (S.win and S.win:IsShown()) then
+            Escape(false)
         end
     end
 end
@@ -1859,7 +1883,7 @@ local function Hijack(_, name)
     if sub ~= "PaperDollFrame" or S.veiled then return end
     S.taking = true
     local was = S.win and S.win:IsShown()
-    CharacterFrame:SetAlpha(0)
+    Call(CharacterFrame.SetAlpha, CharacterFrame, 0)       -- refused or not, what follows still runs and S.taking is let go
     C_Timer.After(0, function()
         S.taking = false
         local asked = S.context or Targeting()        -- the game's own opening for an enchant, oil or kit

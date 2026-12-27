@@ -1064,6 +1064,8 @@ local function Busy()
     if fightAt or Yes(Call(InCombatLockdown)) or Yes(Call(UnitAffectingCombat, "player")) then return "fight" end
     if Yes(Call(UnitIsDead, "player")) or Yes(Call(UnitIsGhost, "player")) then return "dead" end
     if Call(GetCursorInfo) ~= nil then return "cursor" end
+    -- an enchant, an oil or a stone waiting for an item: a swap now could take it
+    if Yes(Call(SpellIsTargeting)) or Yes(Call(SpellCanTargetItem)) or Yes(Call(SpellCanTargetItemID)) then return "cursor" end
     if Call(UnitCastingInfo, "player") ~= nil or Call(UnitChannelInfo, "player") ~= nil then return "cast" end
 end
 
@@ -1369,6 +1371,12 @@ local function Look()
     local plan = Plan(want, worn, entries, ctx.tags)
 
     local now, byHand = GetTime(), false
+    -- the first look after a /reload: a pair put on by hand here, and still on, is still the player's choice
+    if not lastWorn and not manual and me and type(me.hand) == "table" and me.hand.key == ctx.key then
+        local same = true
+        for _, slot in ipairs(SLOTS) do same = same and me.hand[slot] == worn[slot] end
+        if same then manual = ctx.key end
+    end
     if lastWorn then
         for _, slot in ipairs(SLOTS) do
             if worn[slot] ~= lastWorn[slot] then
@@ -1380,6 +1388,14 @@ local function Look()
     end
     lastWorn = worn
     if manual and manual ~= ctx.key then manual = nil end
+    if me then                                     -- kept with the character, so that a /reload does not undo it
+        if manual then
+            me.hand = { key = manual }
+            for _, slot in ipairs(SLOTS) do me.hand[slot] = worn[slot] end
+        else
+            me.hand = nil
+        end
+    end
     -- changed by hand inside a dungeon or raid, against what would be worn: say once how to keep it for the place
     if byHand and manual and #plan > 0 and ctx.inside and ctx.zone and not hinted[ctx.zone] and M.db.say ~= false then
         hinted[ctx.zone] = true
@@ -1487,6 +1503,7 @@ end
 local function OnEvent(_, event, a, b, _, _, e)
     if event == "PLAYER_LOGIN" then Listen() end
     if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then arriving = GetTime() + ARRIVE end
+    if event == "ACTIVE_TALENT_GROUP_CHANGED" and ns.ui and ns.ui.Rebuild then ns.ui.Rebuild() end      -- the page lists this set's pairs
     if event == "GET_ITEM_INFO_RECEIVED" then
         if not waiting[a] then return end
         waiting[a] = nil
@@ -2178,6 +2195,7 @@ function M:BuildOptions()
             o[#o + 1] = { type = "button", label = "Make the two I have on my usual pair" .. (TwoSets() and " for this talent set" or ""), func = function() M:Command("usual worn") end }
         end
         o[#o + 1] = { type = "header", label = TwoSets() and ("Your own pairs: %s"):format(SetName()) or "Your own pairs" }
+        local built = Set()                        -- the talent set these lines were written for
         for _, l in ipairs(PairLines()) do
             local key, kept = l.key, me.pairs[l.key]
             o[#o + 1] = { type = "toggle", label = l.text,
@@ -2186,6 +2204,11 @@ function M:BuildOptions()
                           set = function(on)
                               local now = Me()
                               if not now then return end
+                              -- the talent set changed with this page open: its lines are the other set's
+                              if Set() ~= built then
+                                  if ns.ui and ns.ui.Rebuild then ns.ui.Rebuild() end
+                                  return
+                              end
                               now.pairs[key] = on and kept or nil
                               manual = nil
                               Queue()
@@ -2217,7 +2240,7 @@ function M:BuildOptions()
     M.options = o
 end
 
-M._test = { Pub = pub, Look = Look, Arrive = function(n) ARRIVE = n; arriving = nil end, Shown = function() return shown end, Kind = function() return shownKind end,
+M._test = { Pub = pub, Look = Look, Reloaded = function() manual, lastWorn = nil, nil end, Arrive = function(n) ARRIVE = n; arriving = nil end, Shown = function() return shown end, Kind = function() return shownKind end,
             Toast = function() if toast and toast:IsShown() then return toast.shownTitle, toast.shownSub end end,
             Boss = function() return bossNow end, AHEAD_HOLD = AHEAD_HOLD, ToastFrame = function() return toast end, Foe = function() return foeAt end,
             Click = function(button) Click(nil, button) end, Frame = function() return ev end,

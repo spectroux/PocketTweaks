@@ -73,8 +73,7 @@ end
 
 local function CanRead()
     if Char().seen then return true end
-    local ok, known = pcall(function() return IsPlayerSpell and IsPlayerSpell(READ) end)
-    return ok and known == true
+    return ns.Knows(READ)
 end
 
 ---------------------------------------------------------------------------
@@ -243,8 +242,13 @@ local function Sync()
     elseif state == "none" then
         if not (InCombatLockdown and InCombatLockdown()) then
             -- gone early (a raid entrance strips it): no reminders owed for it
-            if c.expires and c.expires > Now() then c.told = 3 end
-            c.expires = nil
+            -- run out by itself (a few seconds either way): the time stays for Check, which says so and clears it
+            if c.expires and c.expires - Now() > 5 then
+                c.told = 3
+                c.expires = nil
+            elseif c.expires then
+                c.expires = math.min(c.expires, Now())
+            end
         end
         readNote = "read"
     else

@@ -60,6 +60,7 @@ local RUNE_COUNT, DEFAULT_CAP = 10, 5
 local CHECK_AFTER = 1.5                             -- seconds before the bags are counted again
 local DEFAULT_Y = -215                              -- the reminder, from the top of the screen
 local open, lastRun = false, 0
+local spent, held = 0, false            -- this visit: copper spent so far; Shift was down as the merchant opened
 local refusedAuto, refusedClick
 local ev, line, label, hint, showing, dismissed
 local Remind                                        -- defined further down; the list calls it when it changes
@@ -195,10 +196,7 @@ end
 
 -- Whether this character knows a spell. Nothing is known where the game will not say.
 local function Knows(spell)
-    local ok, known = pcall(function()
-        return (IsPlayerSpell and IsPlayerSpell(spell)) or (IsSpellKnown and IsSpellKnown(spell))
-    end)
-    return ok and known == true
+    return ns.Knows(spell)
 end
 
 -- A mage's runes, each put on the list once, when the level for it is reached; and Arcane Powder,
@@ -279,7 +277,7 @@ local function Buy(byClick)
     if not me or not Number(money) then return end
     if GetTime() - lastRun < 1 then return end
     lastRun = GetTime()
-    local budget = math.min(money, Cap() * 10000)
+    local budget = math.max(0, math.min(money, Cap() * 10000 - spent))      -- the cap is for the visit, however often this runs
     local stock, bought, short, done = Stock(), {}, nil, {}
     for _, it in ipairs(me.items) do
         local id, have = it.id, Have(it.id)
@@ -316,6 +314,7 @@ local function Buy(byClick)
                     left = left - q
                 end
                 budget = budget - lots * row.price
+                spent = spent + lots * row.price
                 bought[#bought + 1] = { id = id, had = had, asked = lots * row.lot, cost = lots * row.price }
             end
         end
@@ -430,9 +429,10 @@ end
 
 local function MerchantOpened()
     open = true
+    spent, held = 0, (IsShiftKeyDown and IsShiftKeyDown()) and true or false
     if not M.on then return end
     Seed()
-    if M.db.auto == false or refusedAuto or (IsShiftKeyDown and IsShiftKeyDown()) then return end
+    if M.db.auto == false or refusedAuto or held then return end
     C_Timer.After(0.5, function()               -- after any selling and repairing other addons do as it opens
         if open and M.on then Buy(false) end
     end)
@@ -689,7 +689,7 @@ ns.restockList = {
     -- For the ammo reminder, which puts ammo on the list while a merchant is open (after this has
     -- bought as it opened) and wants it bought on the same visit.
     BuyNow = function()
-        if not (open and M.on and M.db.auto ~= false) or refusedAuto then return end
+        if not (open and M.on and M.db.auto ~= false) or refusedAuto or held then return end      -- Shift at the door means buy nothing
         lastRun = 0
         Buy(false)
     end,

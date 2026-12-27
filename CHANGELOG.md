@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.9.1
+
+Small fixes from a second read of the code.
+
+- Character window: opened in a fight, Escape now closes it. A stat the game hides shows a dash, where it showed 0.
+- Spells you know are read the game's newer way first, so the dispel list, enemy cast list, low health warning, element shields, Leyline reminder and Restock keep working if the game drops its older calls.
+- Trinkets: a swap waits while an enchant, an oil or a sharpening stone is waiting for an item.
+- The readme in the zip lists the Minimap button dock.
+- Restock and Ammo reminder share one gold limit for a merchant visit. Ammo bought on the same visit could go past the limit, and was bought even with Shift held.
+- Trinkets: a pair you put on by hand stays on through a /reload. The pair tick boxes follow a change of talent set while the page is open.
+- Leyline reminder says when Attuned has run out. Element shields switched off in a fight are put away as it ends. The Minimap button dock gives back, shown, a button that was shown after it was docked.
+- Bigger text: the Group death alert, the dispel and purge messages and +Combat / -Combat go from 14 to 18, and the Crafting cooldowns line from 16 to 20. A size you set yourself is kept.
+- Dispel list: "Show it for 5 seconds" works before the list has ever been switched on. A UI pack can now give the list a place and a look of its own; nothing changes without one.
+
 ## 0.9.0
 
 First public release, a beta: 30 tweaks, each off until ticked.

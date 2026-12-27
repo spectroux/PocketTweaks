@@ -112,7 +112,7 @@ local function Start()
 end
 
 function M:Init()
-    line = ns.Line(M, { name = "PocketTweaksPartyDeath", at = { "CENTER", 0, 98 }, size = 14, hold = 3,
+    line = ns.Line(M, { name = "PocketTweaksPartyDeath", at = { "CENTER", 0, 110 }, size = 18, hold = 3,
                         sample = function(l) l:Show("Whoever it was", "died", 0.25, 0.78, 0.92, 1, 0.25, 0.2) end })
     listener = CreateFrame("Frame")
     listener:SetScript("OnEvent", function(_, _, unit)

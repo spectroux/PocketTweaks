@@ -79,7 +79,7 @@ local function Sent(unit, target, cast, spell)
 end
 
 function M:Init()
-    line = ns.Line(M, { name = "PocketTweaksDispelSay", at = { "CENTER", 0, 76 }, size = 14, hold = 2.5,
+    line = ns.Line(M, { name = "PocketTweaksDispelSay", at = { "CENTER", 0, 82 }, size = 18, hold = 2.5,
                         sample = function(l) l:Show("Purged", "Whoever had it", 0.8, 0.62, 1) end })
     listener = CreateFrame("Frame")
     listener:SetScript("OnEvent", function(_, event, unit, a, b, c)

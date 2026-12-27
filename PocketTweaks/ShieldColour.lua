@@ -187,7 +187,7 @@ end
 -- How long a ward's part is
 -------------------------------------------------------------------------------
 local function Knows(id)
-    return Ask(IsPlayerSpell, id) == true or Ask(IsSpellKnown, id) == true
+    return ns.Knows(id)
 end
 
 -- "Absorbs 920 Fire damage." of the highest rank you know. A potion's amount is rolled as it is drunk.
@@ -486,6 +486,8 @@ end
 
 local ev
 local function OnEvent(_, event)
+    -- switched off in a fight: what could not be put away then is put away as the fight ends
+    if not M.on and event == "PLAYER_REGEN_ENABLED" and Z.owed then Try() return end
     if not M.on then return end
     if event == "UNIT_ABSORB_AMOUNT_CHANGED" or event == "UNIT_HEALTH" then Feed() return end
     if event == "UNIT_MAXHEALTH" then Feed() end

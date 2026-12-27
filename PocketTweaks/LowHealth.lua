@@ -76,8 +76,7 @@ local function Art(get, id)
 end
 
 local function Knows(id)
-    local ok, yes = pcall(IsPlayerSpell or function() end, id)
-    return ok and ns.plain(yes) and yes == true
+    return ns.Knows(id)
 end
 
 -- The level a potion asks for: the list's, else the game's own once it has loaded the item, else none.
