@@ -104,7 +104,7 @@ lua.execute('Fire("ADDON_LOADED", "PocketTweaks"); Fire("PLAYER_LOGIN"); Fire("P
 P = lua.eval('PocketTweaks')
 check('the add-on is there after loading', P is not None)
 n = lua.eval('#PocketTweaks.order')
-check('there are tweaks', n > 30)
+check('there are tweaks', n >= 25)
 check('every tweak is off on a new account', lua.eval('(function() local t = {} for _, m in ipairs(PocketTweaks.order) do if m.on then t[#t + 1] = m.key end end return table.concat(t, " ") end)()'), '')
 check('no tweak failed to start', lua.eval('(function() local t = {} for _, m in ipairs(PocketTweaks.order) do if m.err then t[#t + 1] = m.key .. ": " .. tostring(m.err) end end return table.concat(t, " | ") end)()'), '')
 check('every tweak has a name and a description', lua.eval('(function() local t = {} for _, m in ipairs(PocketTweaks.order) do if type(m.name) ~= "string" or type(m.desc) ~= "string" then t[#t + 1] = m.key end end return table.concat(t, " ") end)()'), '')

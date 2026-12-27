@@ -322,8 +322,21 @@ function M:Init()
     ev:RegisterEvent("PLAYER_LOGIN")
     ev:RegisterEvent("PLAYER_ENTERING_WORLD")
     ev:RegisterEvent("PLAYER_REGEN_ENABLED")
+    local pending
+    local function Later()
+        pending = nil
+        if not M.on then return end
+        local ok, err = pcall(Sync)
+        if not ok then M.err = tostring(err) end
+    end
     ev:SetScript("OnEvent", function(_, event)
         if not M.on and event ~= "PLAYER_LOGIN" then return end
+        if event == "UNIT_AURA" then
+            -- auras change many times a second in a fight and the reading there settles nothing: it is read once
+            -- a frame at most, out of a fight, and again as the fight ends
+            if pending or (InCombatLockdown and InCombatLockdown()) then return end
+            if C_Timer and C_Timer.After then pending = true; C_Timer.After(0, Later) return end
+        end
         local ok, err = pcall(function()
             if event == "PLAYER_LOGIN" then HookMarker() end
             if not M.on then return end            -- switched off: nothing is read and no record is made

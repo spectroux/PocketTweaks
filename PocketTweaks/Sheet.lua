@@ -1,7 +1,7 @@
 -- Character window: a window of its own in place of the game's character window.
 --
 -- Your gear down both sides of your model, each piece with its name in its quality's colour, its item level and its
--- enchant in green, or "Missing enchant" where a piece that can take one has none; the weapons along the foot. On
+-- enchant by its own words in green, or "Missing enchant" in red where a piece that can take one has none; the weapons along the foot. On
 -- the right your stats (General and Attributes, then Spell, Melee, Ranged or Defence as you pick, the first look
 -- going by class), your gear sets and your titles. Along the bottom the game's own tabs: Reputation, Skills, PvP,
 -- Currency and Statistics open the game's window on that tab, and its Character tab brings this one back.
@@ -38,7 +38,7 @@
 --     /pt sheet game         the game's own window, on its Character tab
 --     /pt sheet replace on | off    whether it takes the game's place (on)
 --     /pt sheet name first | full   your first name alone, or with your surname (first)
---     /pt sheet picks on | off      name the enchant to get where another add-on knows one (on)
+--     /pt sheet picks on | off      name the enchant to get where another add-on knows one (off)
 --     /pt sheet backdrop talents | room | none
 --     /pt sheet scale 90     its size, 70 to 130 percent
 --     /pt sheet zoom 30      how far the model starts zoomed in, 0 to 85 (the wheel sets it too)
@@ -286,7 +286,23 @@ end
 -- What the slot's enchant line says, its colour, and the Enchant check's row for it where it has one.
 local function Bare(words) return type(words) == "string" and (words:gsub("^Enchanted:%s*", "")) or nil end
 
--- (a missing one is grey until 60, there being little to put on gear that lasts a few levels.)
+-- The words of the enchant on a worn piece, from the game's own tooltip for it ("+16 Spell Power").
+local ENCHANT_LINE = (Enum and Enum.TooltipDataLineType and Enum.TooltipDataLineType.ItemEnchantmentPermanent) or 15
+local function EnchantWords(id)
+    local T = C_TooltipInfo
+    if not (T and T.GetInventoryItem) then return nil end
+    local data = Call(T.GetInventoryItem, "player", id)
+    if type(data) ~= "table" or type(data.lines) ~= "table" then return nil end
+    for _, line in ipairs(data.lines) do
+        local text = type(line) == "table" and line.type == ENCHANT_LINE and line.leftText
+        if type(text) == "string" and plain(text) then
+            text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|A.-|a", ""):gsub("^%s+", ""):gsub("%s+$", "")
+            if text ~= "" then return text end
+        end
+    end
+end
+
+-- (a missing one is red at 60 and grey before it, there being little to put on gear that lasts a few levels.)
 local function EnchantLine(id, link, picks)
     local row = picks and picks[id]
     if row then
@@ -295,11 +311,11 @@ local function EnchantLine(id, link, picks)
         return Bare(row.text) or row.has or "Enchanted", C.good, row
     end
     if (tonumber(link:match("item:%d+:(%d*)")) or 0) > 0 then
-        return Bare(ns.EnchantWords and ns.EnchantWords(id)) or "Enchanted", C.good
+        return Bare((ns.EnchantWords and ns.EnchantWords(id)) or EnchantWords(id)) or "Enchanted", C.good
     end
     local can = ENCHANTABLE[id] or (id == 18 and Class() == "HUNTER")
     if can and id == 17 and not OFF_HANDS[Kind(link) or ""] then can = false end
-    if can then return "Missing enchant", Num(Call(UnitLevel, "player")) >= 60 and C.soft or C.dim end
+    if can then return "Missing enchant", Num(Call(UnitLevel, "player")) >= 60 and C.bad or C.dim end
 end
 
 -- A two-handed weapon in the main hand and nothing in the off hand.
@@ -1137,7 +1153,7 @@ local function Draw()
     DrawStage()
     S.glow:SetVertexColor(accent[1], accent[2], accent[3], GLOW)
     DrawHead(accent)
-    local picks = M.db.picks ~= false and ns.EnchantPicks and ns.EnchantPicks() or nil
+    local picks = M.db.picks == true and ns.EnchantPicks and ns.EnchantPicks() or nil
     for _, b in pairs(S.slots) do DrawSlot(b, picks) end
     PlaceWeapons()
     Tidy()
@@ -1967,7 +1983,7 @@ function M:Command(rest)
         return
     end
     if word == "picks" and (arg == "on" or arg == "off") then
-        M.db.picks = arg == "on" and true or false
+        if arg == "on" then M.db.picks = true else M.db.picks = nil end
         Draw()
         ns.say("sheet: a missing enchant " .. (arg == "on" and "names the one to get, where another add-on knows one." or "is only said to be missing."))
         return
@@ -2035,7 +2051,7 @@ M.options = {
       get = function() return M.db.name == "full" end, set = function(v) M.db.name = v and "full" or nil; Draw() end },
     { type = "toggle", label = "Name the enchant to get", tip = "Where another add-on knows which enchant a slot should have, a missing one is named. Off, the line says Missing enchant.",
       hide = function() return not ns.EnchantPicks end,
-      get = function() return M.db.picks ~= false end, set = function(v) M.db.picks = v and true or false; Draw() end },
+      get = function() return M.db.picks == true end, set = function(v) M.db.picks = v and true or nil; Draw() end },
     { type = "slider", label = "Size (percent)", min = 70, max = 130, step = 5,
       get = function() return tonumber(M.db.scale) or 100 end, set = function(v) M.db.scale = v; Scale() end },
     { type = "choice", label = "Behind your model", values = BACKDROPS,

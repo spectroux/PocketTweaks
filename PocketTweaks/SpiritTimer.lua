@@ -52,9 +52,10 @@ local function Tick(self, elapsed)
     if testTill then
         if now >= testTill then testTill = nil else text:SetText(Words(testTill - now + 12)) return end
     end
-    local t = M.on and near and Left() or nil
-    if not t then self:Hide() return end
-    text:SetText(Words(t))
+    if not (M.on and near) then self:Hide() return end
+    local t = Left()
+    -- the game reads nothing for a moment as each wave goes: the line is blank until the next count starts
+    text:SetText(t and Words(t) or "")
 end
 
 local function Build()
@@ -81,7 +82,10 @@ end
 local function Event(_, event)
     if event == "AREA_SPIRIT_HEALER_IN_RANGE" then
         near = true
-        if M.on and Left() then shown = shown + 1; Up() end
+        if M.on then
+            if Left() then shown = shown + 1 end
+            Up()
+        end
     else
         near = false                       -- out of reach, alive again, or somewhere new
     end

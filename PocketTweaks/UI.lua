@@ -16,6 +16,7 @@
 --       { type = "toggle", label = "...", get = function() end, set = function(on) end },
 --       { type = "slider", label = "...", min = 0, max = 4, step = 1, get = ..., set = function(n) end },
 --       { type = "choice", label = "...", values = { "a", "b" }, get = ..., set = function(value) end },
+--       { type = "picks", values = { { key = "a", text = "A" }, { key = "b", text = "B", small = true } }, get = ..., set = function(key) end },
 --       { type = "number", label = "...", get = ..., set = function(n) end },
 --       { type = "text", label = "...", get = ..., set = function(text) end, rebuild = true },   -- rebuild: draw the page again after; letters = 200 for more than 60
 --       { type = "button", label = "...", func = function() end, confirm = true },   -- confirm: click twice
@@ -69,9 +70,9 @@ ns.ui = ui
 
 local GROUPS = {
     { key = "consumables", label = "Consumables", mods = { "ammo", "restock" } },
-    { key = "combat", label = "Combat", mods = { "trinkets", "castlist", "clearcast", "barrage", "focus", "pvpfocus", "threatwarn", "release", "spirit", "partydeath", "dispelsay", "dispels", "combatsay" } },
+    { key = "combat", label = "Combat", mods = { "trinkets", "shieldcolour", "castlist", "pvpfocus", "threatwarn", "release", "spirit", "partydeath", "dispelsay", "dispels", "combatsay" } },
     { key = "world", label = "World and chat", mods = { "leyline", "camera", "trade", "sheet", "crates", "minidock" } },
-    { key = "account", label = "System", mods = { "sound", "hitch" } },
+    { key = "account", label = "System", mods = { "graphics", "sound" } },
 }
 ui.GROUPS = GROUPS        -- an addon that adds tweaks may add their keys to a group's list, or a group of its own
 
@@ -358,6 +359,44 @@ function make.choice(parent)
             b:Show()
         end
         for i = n + 1, #self.buttons do self.buttons[i]:Hide() end
+        self:Mark()
+    end
+    return row
+end
+
+-- A row of buttons across the page, one of them lit: a set of presets. A value is { key =, text =, tip =, small = },
+-- and a small one is narrower and dimmer than the rest: there, but not the first thing the eye lands on.
+function make.picks(parent)
+    local row = CreateFrame("Frame", nil, parent)
+    row.buttons = {}
+    function row:Mark()
+        local now = self.opt.get()
+        for _, b in ipairs(self.buttons) do Lit(b, b:IsShown() and b.value == now) end
+    end
+    function row:Fill(o)
+        local n, weight = #o.values, 0
+        for _, v in ipairs(o.values) do weight = weight + (v.small and 0.6 or 1) end
+        local unit = (RW - (n - 1) * 4) / math.max(weight, 0.6)
+        local x = 0
+        for i, v in ipairs(o.values) do
+            local b = self.buttons[i]
+            if not b then
+                b = Button(self, 10, 26)
+                self.buttons[i] = b
+                b:SetScript("OnClick", function(btn) row.opt.set(btn.value) row:Mark() end)
+            end
+            local w = math.floor(unit * (v.small and 0.6 or 1))
+            b:SetSize(w, 26)
+            b:ClearAllPoints()
+            b:SetPoint("LEFT", self, "LEFT", x, 0)
+            x = x + w + 4
+            b.value, b.tip = v.key, v.tip
+            b.label:SetText(tostring(v.text))
+            if v.small then b.label:SetTextColor(0.62, 0.61, 0.66) else b.label:SetTextColor(1, 1, 1) end
+            b:Show()
+        end
+        for i = n + 1, #self.buttons do self.buttons[i]:Hide() end
+        self.h = 32
         self:Mark()
     end
     return row
@@ -748,7 +787,7 @@ ui.pane = body          -- the name it had when the settings were a pane of thei
 
 local function State(m)
     local s = ns.StatusOf(m)
-    if not m.on then return "Switched off" .. (s and (".  " .. s) or ""), 0.6, 0.6, 0.63 end
+    if not m.on then return "Switched off" .. (s and (". " .. s:gsub("^%l", string.upper)) or ""), 0.6, 0.6, 0.63 end
     if m.err or (s and s:find("^error")) then return s, 1, 0.35, 0.35 end
     if s and s:find("^inactive") then return s, 1, 0.7, 0.3 end
     return s or "On", ACC[1], ACC[2], ACC[3]

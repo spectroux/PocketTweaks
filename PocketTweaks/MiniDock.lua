@@ -40,6 +40,7 @@ local dock, zone, driver
 local held, order = {}, {}             -- held[button] = what it was before; order = the buttons in the dock, by name
 local ours = false                     -- true while this file itself moves, shows or hides a button
 local dirty, away = true, 0
+local parked = false          -- a protected button could not be moved in a fight: the layout waits for the fight to end
 local hooked = {}
 
 local function Size()
@@ -197,7 +198,7 @@ end
 local function Layout()
     if not (Minimap and Minimap.GetWidth) then return end
     Build()
-    dirty = false
+    dirty, parked = false, false
     local size, width = Size(), Minimap:GetWidth() or 140
     if type(width) ~= "number" or width < 60 then width = 140 end
     local per = math.max(1, math.floor((width - 2 * PAD + GAP) / (size + GAP)))
@@ -222,7 +223,7 @@ local function Layout()
             end
             if held[b] and not held[b].unwanted then order[#order + 1] = b end
         elseif held[b] and (not M.on or not held[b].unwanted) then      -- one its add-on hid stays noted, and untouched
-            if not Release(b) then dirty = true end
+            if not Release(b) then if Fighting() then parked = true else dirty = true end end
         end
     end
     local rows = math.max(1, math.ceil(#order / per))
@@ -233,7 +234,7 @@ local function Layout()
     end
     for i, b in ipairs(order) do
         if Locked(b) then
-            dirty = true                -- placed as the fight ends
+            if Fighting() then parked = true else dirty = true end      -- placed as the fight ends
         else
             local st = held[b]
             local col, row = (i - 1) % per, math.floor((i - 1) / per)
@@ -270,7 +271,7 @@ local function Tick(_, dt)
     if slow >= 1 then
         slow = 0
         -- once a second: a new button, or one that something else has taken, hidden or made see-through
-        if not dirty then
+        if not dirty and not (parked and Fighting()) then
             local n = 0
             for _, f in ipairs(Find()) do
                 if not held[f.b] then
@@ -284,6 +285,7 @@ local function Tick(_, dt)
         end
     end
     if dirty then Layout() end
+    if not M.on and not dirty then driver:SetScript("OnUpdate", nil) return end      -- switched off and all given back
     if #order == 0 then return end
     if Over() then
         away = 0
@@ -298,7 +300,13 @@ function M:Init()
     driver = CreateFrame("Frame")
     driver:RegisterEvent("PLAYER_REGEN_ENABLED")
     driver:RegisterEvent("PLAYER_ENTERING_WORLD")
-    driver:SetScript("OnEvent", function() dirty = true end)
+    driver:SetScript("OnEvent", function()
+        dirty = true
+        if not M.on then
+            if next(held) == nil then dirty = false return end       -- never been on: nothing is made or touched
+            driver:SetScript("OnUpdate", Tick)                       -- buttons still held are given back now
+        end
+    end)
     M:Toggled()
 end
 

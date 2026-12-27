@@ -370,7 +370,7 @@ local function Tick(elapsed)
     acc = acc + elapsed
     if acc < EVERY then return end
     acc = 0
-    if not M.on and next(covers) == nil then return end
+    if not M.on and next(covers) == nil then driver:SetScript("OnUpdate", nil) return end      -- off, nothing left to put away
     if InCombatLockdown() then Mark() return end
     stripAcc = stripAcc + EVERY
     if stripAcc >= STRIPS_EVERY then
@@ -380,9 +380,11 @@ local function Tick(elapsed)
     Sync()
 end
 
+local function OnTick(_, elapsed) Tick(elapsed or 0) end
+
 function M:Init()
     driver = CreateFrame("Frame")
-    driver:SetScript("OnUpdate", function(_, elapsed) Tick(elapsed or 0) end)
+    if M.on then driver:SetScript("OnUpdate", OnTick) end        -- switched off, nothing runs
     for _, e in ipairs({ "PLAYER_REGEN_DISABLED", "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD" }) do
         pcall(driver.RegisterEvent, driver, e)
     end
@@ -397,6 +399,7 @@ function M:Init()
 end
 
 function M:Toggled()
+    if driver then driver:SetScript("OnUpdate", OnTick) end     -- on: it runs; off: it runs until the covers are put away
     Sync()
 end
 

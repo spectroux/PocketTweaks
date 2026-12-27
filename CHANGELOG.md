@@ -1,8 +1,18 @@
 # Changelog
 
-## 0.7.1 (beta)
+## 0.9.0
 
-First public release: 39 tweaks, each off until ticked.
+First public release, a beta: 30 tweaks, each off until ticked.
+
+- Element shields (new, in Combat): the shield on your player frame takes the colour of what it stops. Power Word: Shield and Ice Barrier colour all of it; Fire Ward, Frost Ward and the protection potions colour their own share. Works on the game's own player frame and on EllesmereUI's. `/pt shieldcolour test` shows the six colours. Not seen in game on the game's own frame yet.
+- Trinkets: in a raid, walking into a room whose boss is alive puts that boss's pair on, whatever order your raid goes in. Each pull teaches the room it began in, in any language; fifteen rooms of Hyjal Summit and the Barrow Deeps ship in English. Open ground that carries only the raid's name goes by the boss order as before. `/pt trinkets rooms on | off`, and a box in the window.
+- Graphics presets (new, in System): Best performance, Balanced, and a smaller Lowest for weaker PCs. A preset only lowers settings, lists what it will change before you apply it, and "Put my settings back" restores your own. It can read your frame rate before and after. Not seen in game yet.
+- Character window: each enchanted piece shows the enchant it has, in the game's own words, and a piece that can take one and has none reads "Missing enchant" in red.
+- A smaller set for the first public release, 30 tweaks. Taken out: Focus the tank, Clearcasting, Missile Barrage sound, Heating Up sound, Cone of Cold sound, Quick buyout, Bags to the bank and back, Runecloth hand-in, Portal timer, Hide the dead minimap button and Stutter log. If you used one of these in a test build, its files can be deleted from the folder; nothing else is needed.
+
+## 0.7.1 (test build)
+
+39 tweaks, each off until ticked.
 
 - Character window: your gear, enchants, stats, sets and titles in a window of its own, in place of the game's. It has had weeks of use beside EllesmereUI and very little without it.
 - Trinkets goes by a usual boss order in a raid until you set your own with `/pt trinkets order`, and learns the order you pull in.

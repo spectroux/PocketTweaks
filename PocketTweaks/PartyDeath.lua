@@ -46,8 +46,13 @@ local function Mine()
     return ok and ns.plain(class) and RES[class] or false
 end
 
+-- The units the alert listens to: the raid's own in a raid, the party's otherwise. In a raid the game may name
+-- someone of your own group both ways; only the raid's name counts there, so one death is one alert.
+local RAID, IN_PARTY, units = {}, {}, nil
+for i = 1, 40 do RAID["raid" .. i] = true end
+for _, unit in ipairs(PARTY) do IN_PARTY[unit] = true end
 local function Member(unit)
-    return type(unit) == "string" and (unit:find("^party%d$") or unit:find("^raid%d+$")) and true or false
+    return (units or IN_PARTY)[unit] == true
 end
 
 local function Check(unit)
@@ -72,6 +77,7 @@ end
 local function Mark()
     wipe(dead)
     local raid = type(IsInRaid) == "function" and Plain(IsInRaid)
+    units = raid and RAID or IN_PARTY
     if raid then
         for i = 1, 40 do
             local unit = "raid" .. i

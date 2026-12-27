@@ -40,6 +40,7 @@
 --     /pt trinkets hold 120         seconds an enemy's kind is kept after you last targeted one
 --     /pt trinkets say on | off     a chat line for each swap
 --     /pt trinkets ahead on | off   dress for the next boss as one dies
+--     /pt trinkets rooms on | off   dress for a boss as you walk into its room (rooms: what is known here)
 --     /pt trinkets order            the boss order here; order a > b > c sets yours; order none goes back
 --     /pt trinkets carrot on | off  Carrot on a Stick while riding
 --     /pt trinkets pvp on | off | hold 60
@@ -70,6 +71,7 @@ local plain = ns.plain
 local pub = { ANY = { specs = { { key = "any", name = "your own pairs" } }, lists = { any = {} }, any = true } }
 
 local ev, line, label, hint
+local ARRIVE, arriving = 3, nil               -- after a loading screen, wait this long (s) before the first look
 local Queue, Swap                           -- defined further down; the line's clicks call them
 local shown, shownKind = nil, nil
 local seen = {}                             -- [enemy kind] = when a target of that kind was last seen
@@ -90,6 +92,7 @@ local pairSet, pairWhy, pairKey = {}, nil, nil      -- the player's own pair for
 local kindKnown, placeNames = {}, {}        -- every kind a pair can be kept for; a place's name as the lists write it, by its key
 local hinted = {}                           -- [place] = true once /pt trinkets here has been named there
 local bossIndex, lowIndex = {}, {}          -- [encounter] = the kinds of that boss; [place] = true where little mana comes from the group
+local roomNow                               -- the room at the last look, to tell a new one
 local bossNow                               -- the boss ahead: { id, name, sure, at }, from the target out of a fight or from the pull
 local toast, toastFor = nil, {}             -- the pop-up; [boss] = when it last showed for that boss
 local toastLeft, toastToken = 0, 0          -- seconds it has left; which showing the timer that hides it belongs to
@@ -166,6 +169,18 @@ local function BuildIndex()
             pub.orders[k] = list
             for _, row in ipairs(list) do
                 if type(row) == "table" and Num(row.id) and Str(row.name) then pub.orderNames[row.id] = row.name; pub.orderIds[Key(row.name)] = row.id end
+            end
+        end
+    end
+    -- rooms that ship: [place][room] = the numbers of the bosses fought there
+    pub.rooms = {}
+    for place, rooms in pairs(type(D.rooms) == "table" and D.rooms or {}) do
+        local k = Key(place)
+        if k and type(rooms) == "table" then
+            pub.rooms[k] = {}
+            for room, ids in pairs(rooms) do
+                local r = Key(room)
+                if r and type(ids) == "table" then pub.rooms[k][r] = ids end
             end
         end
     end
@@ -647,6 +662,79 @@ local function AfterFight(id, won, now, fought)
     end
 end
 
+-- Rooms ------------------------------------------------------------------------------------------------------------
+-- Inside a raid the game names the room you stand in, and most bosses have one to themselves. So walking into a room
+-- whose boss is alive names that boss as the one ahead, whatever order the raid takes its bosses in, and its pair
+-- goes on before anything is targeted. The game gives the room's name and no number, in the client's language, so
+-- each pull teaches the room it began in; the English names that ship are a head start. Open ground that only
+-- carries the raid's own name is no room, and bosses there go by the order as before.
+local function RoomsOn() return M.db.rooms ~= false and AheadOn() end
+
+-- The room: its key and its name as the game writes it, or nil where there is none of its own.
+function pub.Room()
+    if not Inside() or not zoneNow then return nil end
+    for _, get in ipairs({ GetSubZoneText or false, GetMinimapZoneText or false }) do
+        local room = get and Str(Call(get))
+        local k = Key(room)
+        if k then
+            if k == zoneNow then return nil end
+            return k, room
+        end
+    end
+end
+
+-- What a pull teaches: the room it began in.
+function pub.LearnRoom(id)
+    id = Num(id)
+    local k = pub.Room()
+    if not (id and k) then return end
+    if type(M.db.bossRooms) ~= "table" then M.db.bossRooms = {} end
+    if type(M.db.bossRooms[zoneNow]) ~= "table" then M.db.bossRooms[zoneNow] = {} end
+    local rooms = M.db.bossRooms[zoneNow]
+    if type(rooms[k]) ~= "table" then rooms[k] = {} end
+    rooms[k][id] = true
+end
+
+local function BossName(id)
+    return (type(M.db.bossNames) == "table" and Str(M.db.bossNames[id])) or (pub.orderNames and pub.orderNames[id]) or nil
+end
+
+-- The bosses of a room, learnt and shipped: every one, or only those still alive; in the place's order where it has them.
+function pub.RoomBosses(zone, room, alive)
+    local set, out = {}, {}
+    local learnt = zone and type(M.db.bossRooms) == "table" and type(M.db.bossRooms[zone]) == "table" and M.db.bossRooms[zone][room]
+    for id in pairs(type(learnt) == "table" and learnt or {}) do if Num(id) then set[id] = true end end
+    for _, id in ipairs(zone and pub.rooms and pub.rooms[zone] and pub.rooms[zone][room] or {}) do if Num(id) then set[id] = true end end
+    local function take(id)
+        if not set[id] then return end
+        set[id] = nil
+        if not (alive and pub.Killed(zone, id, BossName(id))) then out[#out + 1] = id end
+    end
+    for _, row in ipairs(pub.Order(zone) or {}) do take((pub.Named(row))) end
+    local rest = {}
+    for id in pairs(set) do rest[#rest + 1] = id end
+    table.sort(rest)
+    for _, id in ipairs(rest) do take(id) end
+    return out
+end
+
+-- Walking into a room: its boss, if one is alive, is the boss ahead. A boss targeted or pulled a moment ago keeps its
+-- word, and nothing changes in a fight: the room is looked at again when the fight is over.
+function pub.EnterRoom(now)
+    if Yes(Call(InCombatLockdown)) then return end
+    local k, room = pub.Room()
+    if k == roomNow then return end
+    roomNow = k
+    if not (k and RoomsOn()) then return end
+    if bossNow and bossNow.sure and not bossNow.ahead and bossNow.at and now - bossNow.at <= Hold() then return end
+    local alive = pub.RoomBosses(zoneNow, k, true)
+    if #alive == 0 then return end
+    for _, id in ipairs(alive) do
+        if bossNow and bossNow.id == id then bossNow.at = now return end
+    end
+    bossNow = { id = alive[1], name = BossName(alive[1]), ahead = true, room = room, at = now }
+end
+
 -- Whether the boss ahead still counts: two minutes after it was last targeted, and through a fight begun inside them.
 local function BossFresh(now)
     if not (bossNow and bossNow.at) then return nil end
@@ -1035,7 +1123,8 @@ local function Click(_, button)
         dismissed = triedKey
         Queue()
     elseif shownKind == "ask" and last.plan and not Busy() and CanEquip() then
-        if Swap(last.plan, last.held) > 0 then tries = tries + 1 end
+        local held = last.entries and Held(last.entries) or last.held      -- read again: a trinket may have moved since
+        if Swap(last.plan, held) > 0 then tries = tries + 1 end
         C_Timer.After(SETTLE, Queue)
     else
         M:Command("")
@@ -1179,7 +1268,7 @@ local function BossWords(b, more)
     for _, w in ipairs(bossIndex[b.id] or {}) do if not has[w] then has[w] = true; t[#t + 1] = w end end
     for _, w in ipairs(more or {}) do if not has[w] then has[w] = true; t[#t + 1] = w end end
     return (b.name or "this boss") .. (#t > 0 and (" (" .. table.concat(t, ", ") .. ")") or "")
-        .. ((b.nextUp and ", next in line") or (b.sure == false and ", taken from the lockout and the room") or "")
+        .. ((b.room and (", by the room: " .. b.room)) or (b.nextUp and ", next in line") or (b.sure == false and ", taken from the lockout and the room") or "")
 end
 
 -- A pair put on by itself: why, in a few words.
@@ -1234,6 +1323,14 @@ end
 
 local function Look()
     queued = false
+    -- Just in: the game has not named the place yet and tooltips still read as they did elsewhere. A swap now
+    -- would be undone a moment later, and each one starts the trinket's wait. Look once it has settled.
+    local wait = arriving and arriving - GetTime() or 0
+    if wait > 0 then
+        C_Timer.After(wait + 0.05, Queue)
+        return
+    end
+    arriving = nil
     local cd = M.on and ClassData() or nil
     local key, specName = nil, nil
     if cd then key, specName = Spec(cd) end
@@ -1254,8 +1351,10 @@ local function Look()
     if zones[1] ~= zoneNow then                    -- a new place: what was targeted and what was said belong to the old one
         if zoneNow ~= nil then wipe(seen); said = nil; bossNow = nil end
         zoneNow = zones[1]
+        roomNow = nil
         pub.Arrive()
     end
+    pub.EnterRoom(GetTime())
     SeeTarget()                                    -- a target kept for a long while goes on counting
     Learn(entries, held, (LandKey(zones)))
     local ctx = Context(zones)
@@ -1387,6 +1486,7 @@ end
 
 local function OnEvent(_, event, a, b, _, _, e)
     if event == "PLAYER_LOGIN" then Listen() end
+    if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then arriving = GetTime() + ARRIVE end
     if event == "GET_ITEM_INFO_RECEIVED" then
         if not waiting[a] then return end
         waiting[a] = nil
@@ -1407,6 +1507,7 @@ local function OnEvent(_, event, a, b, _, _, e)
         local now = GetTime()
         for _, kind in ipairs(fightIndex[Key(b) or ""] or {}) do seen[kind] = now end
         pub.Pulled(a, b)
+        pub.LearnRoom(a)
         if Num(a) then bossNow = { id = a, name = Str(b), sure = true, at = now } end      -- after a wipe it still counts
     elseif event == "ENCOUNTER_END" then
         AfterFight(Num(a), Num(e) == 1 or e == true, GetTime(), b)                              -- the next boss, or this one again
@@ -1933,6 +2034,19 @@ function M:Command(rest)
             ns.say(("trinkets: the order for %s (%s): %s. /pt trinkets order none goes back to %s."):format(where, mine and "yours" or "the usual one",
                 table.concat(pub.Names(order), " > "), "the usual one and what your pulls teach"))
         end
+    elseif word == "rooms" then
+        if low == "on" or low == "off" then
+            if low == "off" then M.db.rooms = false else M.db.rooms = nil end
+            if bossNow and bossNow.room and not RoomsOn() then bossNow = nil end
+            roomNow = nil
+            Queue()
+        end
+        local k, room = pub.Room()
+        local known = {}
+        for _, id in ipairs(k and pub.RoomBosses(zoneNow, k) or {}) do known[#known + 1] = BossName(id) or ("fight " .. id) end
+        ns.say("trinkets: dressing for a boss as you walk into its room is " .. (RoomsOn() and "on" or (AheadOn() and "off" or "off, as dressing ahead is"))
+            .. (room and ("; this room is " .. room .. (#known > 0 and (", where " .. table.concat(known, ", ") .. " is fought") or ", with no boss known yet: a pull here teaches it"))
+                or "; no room of its own here") .. ". /pt trinkets rooms on | off")
     elseif word == "ahead" then
         if low == "on" or low == "off" then
             if low == "off" then M.db.ahead = false else M.db.ahead = nil end
@@ -2030,6 +2144,9 @@ function M:BuildOptions()
         { type = "slider", label = "Keep it on after the last one seen (seconds)", min = 0, max = 600, step = 15,
           tip = "A trinket with a use waits 30 seconds after it goes on, so it goes on at the first sight and is not taken off at once.",
           get = PvpHold, set = function(v) M.db.pvpHold = v; Queue() end },
+        { type = "toggle", label = "Dress for a boss as you walk into its room",
+          tip = "In a raid, most bosses have a room of their own. Walking into one whose boss is alive puts that boss's pair on, whatever order your raid goes in. Each pull teaches the room it began in. Off, the boss order and your target decide.",
+          get = function() return M.db.rooms ~= false end, set = function(on) if on then M.db.rooms = nil else M.db.rooms = false end; roomNow = nil; Queue() end },
         { type = "toggle", label = "One pair for a whole dungeon",
           tip = "Put on as you walk in, from the dungeon's kind of land and what it is full of, and left alone until you leave. Off, the pair follows your target there too. A raid always follows the target.",
           get = OneSet, set = function(on) M.db.dungeon = (not on) and "target" or nil; Queue() end },
@@ -2100,7 +2217,7 @@ function M:BuildOptions()
     M.options = o
 end
 
-M._test = { Look = Look, Shown = function() return shown end, Kind = function() return shownKind end,
+M._test = { Pub = pub, Look = Look, Arrive = function(n) ARRIVE = n; arriving = nil end, Shown = function() return shown end, Kind = function() return shownKind end,
             Toast = function() if toast and toast:IsShown() then return toast.shownTitle, toast.shownSub end end,
             Boss = function() return bossNow end, AHEAD_HOLD = AHEAD_HOLD, ToastFrame = function() return toast end, Foe = function() return foeAt end,
             Click = function(button) Click(nil, button) end, Frame = function() return ev end,

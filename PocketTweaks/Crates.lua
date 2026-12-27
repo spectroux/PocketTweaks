@@ -298,6 +298,17 @@ end
 function Refresh()
     if InCombatLockdown() then pending = true return end
     pending = false
+    if not M.on then                                 -- switched off: the bags are not read, and the button is put away
+        Watch(false)
+        local b = Button()
+        if b then
+            b:SetAttribute("item", nil)
+            b:SetAttribute("target-bag", nil)
+            b:SetAttribute("target-slot", nil)
+            b:Hide()
+        end
+        return
+    end
     local s, unread = Survey()
     local here = Here()
     wasHere = here
@@ -404,6 +415,7 @@ function M:Init()
     end
     ev:SetScript("OnEvent", function(_, event, ...)
         local ok, err = true, nil
+        if not M.on and not (event == "PLAYER_REGEN_ENABLED" and pending) then return end      -- switched off, nothing runs
         if event == "CHAT_MSG_LOOT" then
             local msg = ...
             if type(msg) == "string" and plain(msg) and msg:find(CRATE, 1, true) then Soon() end

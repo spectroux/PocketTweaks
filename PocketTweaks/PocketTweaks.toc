@@ -1,8 +1,8 @@
-## Interface: 16001, 120100
+## Interface: 16001
 ## Title: |cff7fd4ffPocket|r Tweaks
 ## Notes: Small tweaks in one place, each one off until you tick it. /pt opens the window.
 ## Author: spectroux
-## Version: 0.7.1
+## Version: 0.9.0
 ## OptionalDeps: EllesmereUI, Spy, SkyborneLeyLineConvergenceMarker, ForeverCDs
 ## SavedVariables: PocketTweaksDB
 ## X-Wago-ID: aN08XPNj
@@ -11,11 +11,8 @@
 
 Core.lua
 Stack.lua
-FocusTank.lua
+PvpFocus.lua
 ThreatWarn.lua
-Clearcast.lua
-Barrage.lua
-HeatSound.lua
 Leyline.lua
 TradeFilter.lua
 SoundDevice.lua
@@ -24,19 +21,12 @@ SpiritTimer.lua
 Camera.lua
 Restock.lua
 Ammo.lua
-Hitch.lua
 Crates.lua
 Real.lua
-Landing.lua
 WorldText.lua
-ConeCue.lua
-Portal.lua
 GuildNames.lua
-Cloth.lua
 CraftCD.lua
-QuickBuy.lua
 StackTip.lua
-BankAll.lua
 Durability.lua
 Sheet.lua
 TrinketData.lua
@@ -50,6 +40,8 @@ DispelList.lua
 PartyDeath.lua
 CastList.lua
 AskCD.lua
+ShieldColour.lua
+Graphics.lua
 MinimapButton.lua
 MiniDock.lua
 UI.lua

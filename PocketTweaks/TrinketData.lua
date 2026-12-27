@@ -8,6 +8,7 @@
 --   encounters, bosses   what a boss is, by the fight's name or number
 --   lowMana    raids where little mana comes from the group
 --   order      the order a raid's bosses are usually fought in
+--   rooms      the room each raid boss is fought in, by the name the game shows for it
 --   classes    scored lists by class and spec: empty here (see the end of the file)
 --
 -- Where the places come from: a community biome guide of December 2026, checked against the game's own tables
@@ -180,6 +181,31 @@ ns.TrinketData = {
             { id = 3487, name = "Del'lynar Songwood" },
             { id = 3490, name = "Sonya Darkhallow" },
             { id = 3488, name = "Umbrinoth" },
+        },
+    },
+
+    -- The room a raid boss is fought in, by the name the game shows there (the sub-zone), with the fight's number.
+    -- English names, as noted at real pulls in December 2026; another language's client learns its own at each pull,
+    -- and so do the bosses not here. Open ground that carries only the raid's name is left out: no room tells those apart.
+    rooms = {
+        ["Hyjal Summit"] = {
+            ["The Rootspire"] = { 3337 },           -- Bandalar
+            ["The Sunken Monolith"] = { 3345 },     -- Gharalis the Abyssal
+            ["Burial Chamber"] = { 3346 },          -- Kathris the Haunted
+            ["Verdant Labyrinth"] = { 3340 },       -- Sylvestris Dusksong
+            ["Southern Peaks"] = { 3343 },          -- Tracker Stillwind
+            ["Emerald Antechamber"] = { 3348 },     -- Nythus the Dreambound
+            ["Dreambound Pinnacle"] = { 3349 },     -- The Wild King
+        },
+        ["The Barrow Deeps"] = {
+            ["Fungi Forest"] = { 3483 },            -- Well of Sorrow
+            ["Silken Hollow"] = { 3489 },           -- Khalith the Dreadspinner
+            ["Shimmering Cavern"] = { 3491 },       -- Chillhowl
+            ["Lair of the Seer"] = { 3486 },        -- Elder Tangleclaw
+            ["Prison of Desire"] = { 3485 },        -- Ravus and Darlissa
+            ["Enfeeblement Chamber"] = { 3487 },    -- Del'lynar Songwood
+            ["Seat of the Raven"] = { 3490 },       -- Sonya Darkhallow
+            ["Vault of Chains"] = { 3488 },         -- Umbrinoth
         },
     },
 
