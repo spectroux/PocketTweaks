@@ -6,13 +6,15 @@ by spectroux
 
 ![The Character window: gear with item levels and enchants, stats, sets and titles](pictures/character-window.png)
 
+![The trinket window: every boss of a raid in order, with the two trinkets worn for each](pictures/trinket-window.png)
+
+![The trinket pop-up, and the two trinket buttons on screen](pictures/trinket-on-screen.png)
+
 ![The Pocket Tweaks window with its list of tweaks](pictures/window.png)
 
 ![Element shields: the shield on the health bar in six colours, one for each kind of damage it stops](pictures/element-shields.png)
 
 ![Graphics presets: Best performance, Balanced and Lowest, with a frame rate reading](pictures/graphics-presets.png)
-
-![The pop-up as the trinket pair changes](pictures/trinket-toast.png)
 
 ![Chat lines as the pair is swapped on leaving and entering a city](pictures/trinket-chat.png)
 
@@ -32,7 +34,7 @@ It needs no other add-on. A few tweaks add something when another add-on is ther
 
 | Tweak | What it does |
 | --- | --- |
-| Trinkets | The right two trinkets for each boss, place and kind of enemy, swapped out of a fight or shown as a reminder to click. Any class. |
+| Trinkets | The right two trinkets for each boss, place and kind of enemy, swapped out of a fight or shown as a reminder to click. Any class. `/pt trinkets` opens its window, with every raid boss in order. Two buttons for the screen can be switched on there. |
 | Element shields | The shield on your player frame in the colour of what it stops: the whole shield for Power Word: Shield and Ice Barrier, their own share for Fire Ward, Frost Ward and the protection potions. |
 | Enemy cast list | In dungeons, bars for what the enemies in the fight are casting. The target's name is in class colour, and a cast at you says YOU in red. |
 | Threat warning | One line as you get close to pulling, and AGGRO once you have. |
