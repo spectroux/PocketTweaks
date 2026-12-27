@@ -16,6 +16,7 @@ WHAT IS IN IT
 Combat
   Trinkets                 the right two trinkets for each boss, place and kind of enemy, swapped out of
                            a fight or shown as a reminder; any class
+                           (/pt trinkets opens its window; two buttons for the screen are in it)
   Element shields          the shield on your health bar in the colour of its element
   Enemy cast list          what the enemies in the fight are casting, in dungeons; YOU in red for you
   Threat warning           one line as you get close to pulling

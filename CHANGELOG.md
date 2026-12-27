@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.0
+
+Trinkets, with a window of its own.
+
+- `/pt trinkets` opens it: every raid with its bosses in order, dungeons and places, kinds of enemy and land, and PvP, each with the two trinkets worn there. Click a picture, then a trinket. Bright pictures are pairs of your own, faint ones are what would be worn anyway.
+- One pair can be copied to other bosses, one trinket swapped for another in every pair, and the last change taken back. In a raid the window opens on that raid, with the next boss marked. The old list in chat is `/pt trinkets list`.
+- Buttons on screen (off until you switch them on, in the window): your two trinkets, to click and use, with what is on, why, and who is next. Hover one to pick another. One picked in a fight goes on as the fight ends. Shift-drag moves them. `/pt trinkets buttons everywhere | instances | off`.
+- The pop-up is bigger, starts with the boss's name and has an Undo button. It waits while the pointer is on it.
+
 ## 0.9.1
 
 Small fixes from a second read of the code.

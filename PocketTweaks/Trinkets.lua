@@ -25,7 +25,9 @@
 --   land, then raid or dungeon, then your usual pair. A trinket you change by hand is left alone until the
 --   place, the enemy or the talent set changes. Each talent set keeps its own pairs.
 --
---     /pt trinkets                  the place, the enemy, the pair and the whole list
+--     /pt trinkets                  the trinket window: every boss, place and enemy with its pair (TrinketWindow.lua)
+--     /pt trinkets list             in chat: the place, the enemy, the pair and the whole list
+--     /pt trinkets buttons everywhere | instances | off     your two trinkets as buttons on screen (TrinketButtons.lua)
 --     /pt trinkets auto | ask       swap by itself, or show a line to click
 --     /pt trinkets usual <item>     in or out of your usual pair (a link, part of its name, a number); usual none
 --     /pt trinkets usual worn       the two you have on become the usual pair of the talent set you are in
@@ -1168,6 +1170,10 @@ local function Draw(kind, plan)
         if line then line:Hide() end
         return
     end
+    if M.ButtonsUp and M.ButtonsUp() then          -- the buttons on screen say the same: no line beside them
+        if line then line:Hide() end
+        return
+    end
     BuildLine()
     label:SetText(text)
     if kind == "hand" then label:SetTextColor(1, 0.3, 0.25) else label:SetTextColor(1, 0.82, 0.2) end
@@ -1206,35 +1212,64 @@ end
 local function BuildToast()
     if toast then return end
     toast = CreateFrame("Frame", "PocketTweaksTrinketToast", UIParent)
-    toast:SetSize(380, 46)
+    toast:SetSize(460, 78)
     toast:SetFrameStrata("HIGH")
     ToastPlace()
-    local bg = toast:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(toast)
-    bg:SetColorTexture(0.04, 0.04, 0.05, 0.78)
+    local function fill(layer, r, g, b, a)
+        local t = toast:CreateTexture(nil, layer)
+        t:SetColorTexture(r, g, b, a)
+        return t
+    end
+    fill("BACKGROUND", 0.03, 0.035, 0.045, 0.92):SetAllPoints(toast)
+    local top = fill("BORDER", 0.5, 0.83, 1, 0.9)           -- a thin line along the top, in the add-on's own blue
+    top:SetPoint("TOPLEFT", toast, "TOPLEFT", 0, 0)
+    top:SetPoint("TOPRIGHT", toast, "TOPRIGHT", 0, 0)
+    top:SetHeight(2)
     toast.icons = {}
     for i = 1, 2 do
         local t = toast:CreateTexture(nil, "ARTWORK")
-        t:SetSize(34, 34)
-        t:SetPoint("LEFT", toast, "LEFT", 6 + (i - 1) * 38, 0)
+        t:SetSize(52, 52)
+        t:SetPoint("LEFT", toast, "LEFT", 13 + (i - 1) * 58, -1)
         t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
         toast.icons[i] = t
     end
-    toast.title = toast:CreateFontString(nil, "OVERLAY")
-    toast.title:SetFont(STANDARD_TEXT_FONT, 14, "OUTLINE")
-    toast.title:SetPoint("TOPLEFT", toast, "TOPLEFT", 88, -7)
-    toast.title:SetPoint("RIGHT", toast, "RIGHT", -8, 0)
-    toast.title:SetJustifyH("LEFT")
-    toast.title:SetTextColor(1, 0.82, 0.2)
-    toast.sub = toast:CreateFontString(nil, "OVERLAY")
-    toast.sub:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+    local function text(size, r, g, b)
+        local t = toast:CreateFontString(nil, "OVERLAY")
+        t:SetFont(STANDARD_TEXT_FONT, size, "OUTLINE")
+        t:SetJustifyH("LEFT")
+        t:SetWordWrap(false)
+        t:SetTextColor(r, g, b)
+        return t
+    end
+    toast.head = text(18, 0.5, 0.83, 1)
+    toast.head:SetPoint("TOPLEFT", toast, "TOPLEFT", 132, -11)
+    toast.title = text(14, 1, 1, 1)
+    toast.title:SetPoint("TOPLEFT", toast.head, "BOTTOMLEFT", 0, -4)
+    toast.sub = text(12, 0.75, 0.77, 0.81)
     toast.sub:SetPoint("TOPLEFT", toast.title, "BOTTOMLEFT", 0, -3)
-    toast.sub:SetPoint("RIGHT", toast, "RIGHT", -8, 0)
-    toast.sub:SetJustifyH("LEFT")
-    toast.sub:SetTextColor(0.85, 0.85, 0.85)
+    local undo = CreateFrame("Button", nil, toast)
+    undo:SetSize(54, 24)
+    undo:SetPoint("RIGHT", toast, "RIGHT", -12, 0)
+    undo.bg = undo:CreateTexture(nil, "BACKGROUND")
+    undo.bg:SetAllPoints(undo)
+    undo.bg:SetColorTexture(0.16, 0.17, 0.2, 1)
+    undo.label = undo:CreateFontString(nil, "OVERLAY")
+    undo.label:SetFont(STANDARD_TEXT_FONT, 12, "")
+    undo.label:SetPoint("CENTER", undo, "CENTER", 0, 0)
+    undo.label:SetText("Undo")
+    undo:RegisterForClicks("LeftButtonUp")
+    undo:SetScript("OnEnter", function(self) self.bg:SetColorTexture(0.26, 0.28, 0.33, 1) end)
+    undo:SetScript("OnLeave", function(self) self.bg:SetColorTexture(0.16, 0.17, 0.2, 1) end)
+    undo:SetScript("OnClick", function() M.Undo() end)
+    toast.undo = undo
     toast:EnableMouse(true)
     toast:SetScript("OnMouseUp", function(self, button) if button == "RightButton" then self:Hide() end end)
     toast:SetScript("OnUpdate", function(self, elapsed)
+        if Yes(Call(self.IsMouseOver, self)) then        -- it waits while the pointer is on it
+            toastLeft = math.max(toastLeft, TOAST_FADE)
+            self:SetAlpha(1)
+            return
+        end
         toastLeft = toastLeft - (elapsed or 0)
         if toastLeft <= 0 then self:Hide() return end
         self:SetAlpha(math.min(1, toastLeft / TOAST_FADE))
@@ -1242,8 +1277,8 @@ local function BuildToast()
     toast:Hide()
 end
 
--- The pair (two trinket numbers) and a line under it.
-local function ShowToast(ids, sub)
+-- The pair (two trinket numbers), who or what it is for, and why. was: the pair it took the place of, for Undo.
+local function ShowToast(ids, sub, head, short, was)
     BuildToast()
     local names = {}
     for i = 1, 2 do
@@ -1253,15 +1288,26 @@ local function ShowToast(ids, sub)
         if id then names[#names + 1] = Name(id) end
     end
     local title = table.concat(names, " + ")
+    toast.head:SetText(head or "Trinkets")
     toast.title:SetText(title)
-    toast.sub:SetText(sub or "")
-    toast.shownTitle, toast.shownSub = title, sub
+    toast.sub:SetText(short or sub or "")
+    toast.was = was
+    toast.undo:SetShown(was ~= nil)
+    local wide = 0
+    for _, t in ipairs({ toast.head, toast.title, toast.sub }) do wide = math.max(wide, Num(t:GetStringWidth()) or 0) end
+    toast:SetWidth(math.max(360, math.ceil(132 + wide + (was and 82 or 18))))
+    toast.shownTitle, toast.shownSub, toast.shownHead, toast.shownShort = title, sub, head or "Trinkets", short or sub
     toastLeft = TOAST_SHOW + TOAST_FADE
     toastToken = toastToken + 1
     local token = toastToken
     toast:SetAlpha(1)
     toast:Show()
-    C_Timer.After(TOAST_SHOW + TOAST_FADE, function() if toast and toastToken == token then toast:Hide() end end)
+    local function away()
+        if not (toast and toastToken == token) then return end
+        if toast:IsShown() and Yes(Call(toast.IsMouseOver, toast)) then C_Timer.After(TOAST_FADE, away) return end
+        toast:Hide()
+    end
+    C_Timer.After(TOAST_SHOW + TOAST_FADE, away)
 end
 
 -- A boss in words, with its kinds and any other reasons in brackets: "Kathris the Haunted (undead)".
@@ -1273,13 +1319,31 @@ local function BossWords(b, more)
         .. ((b.room and (", by the room: " .. b.room)) or (b.nextUp and ", next in line") or (b.sure == false and ", taken from the lockout and the room") or "")
 end
 
--- A pair put on by itself: why, in a few words.
-local function SwapWords(plan, ctx)
+-- The same for the pop-up, whose top line has the boss's name already: "undead, next in line".
+function pub.Short(b, more)
+    local t, has = {}, {}
+    local function add(w) if w and not has[w] then has[w] = true; t[#t + 1] = w end end
+    for _, w in ipairs(more or {}) do add(w:find("^your pair for ") and "your pair" or w) end
+    if b then
+        for _, w in ipairs(bossIndex[b.id] or {}) do add(w) end
+        add((b.room and "by the room") or (b.nextUp and "next in line") or nil)
+    end
+    return table.concat(t, ", ")
+end
+
+-- Why a plan's trinkets go on, each reason once.
+function pub.Reasons(plan)
     local t, has = {}, {}
     for _, p in ipairs(plan) do
         local w = p.why and (KIND_WORDS[p.why] or p.why)
         if w and not has[w] then has[w] = true; t[#t + 1] = w end
     end
+    return t
+end
+
+-- A pair put on by itself: why, in a few words.
+local function SwapWords(plan, ctx)
+    local t = pub.Reasons(plan)
     if ctx.boss then return "on for " .. BossWords(ctx.boss, t) end
     local where = ctx.room or (ctx.zone and (placeNames[ctx.zone] or Str(Call(GetInstanceInfo)))) or nil
     return "on" .. (#t > 0 and (" for " .. table.concat(t, ", ")) or "") .. (where and (", " .. where) or "")
@@ -1291,7 +1355,9 @@ local function ToastSwap(plan, ctx, worn)
     local ids = { worn[13], worn[14] }
     for _, p in ipairs(plan) do ids[p.slot == 13 and 1 or 2] = p.id end
     if ctx.boss then toastFor[ctx.boss.id] = GetTime() end
-    ShowToast(ids, SwapWords(plan, ctx))
+    local short = pub.Short(ctx.boss, pub.Reasons(plan))
+    ShowToast(ids, SwapWords(plan, ctx), (ctx.boss and (ctx.boss.name or "The next boss")) or ctx.room or (ctx.zone and placeNames[ctx.zone]) or nil,
+        "on now" .. (short ~= "" and (": " .. short) or ""), { [13] = worn[13], [14] = worn[14] })
 end
 
 -- A raid boss targeted with the right pair already on: said once in three minutes for each boss.
@@ -1301,7 +1367,8 @@ local function ToastBoss(ctx, worn)
     local now = GetTime()
     if toastFor[b.id] and now - toastFor[b.id] < TOAST_AGAIN then return end
     toastFor[b.id] = now
-    ShowToast({ worn[13], worn[14] }, "already on for " .. BossWords(b))
+    local short = pub.Short(b)
+    ShowToast({ worn[13], worn[14] }, "already on for " .. BossWords(b), b.name, "already on" .. (short ~= "" and (": " .. short) or ""))
 end
 
 -------------------------------------------------------------------------------
@@ -1349,6 +1416,7 @@ local function Look()
     end
     local entries = Entries(list)
     local held, worn = Held(entries)
+    if pub.TakePicks(worn) then return end         -- one picked by hand goes on first; the next look sees it as yours
     local zones = Zones()
     if zones[1] ~= zoneNow then                    -- a new place: what was targeted and what was said belong to the old one
         if zoneNow ~= nil then wipe(seen); said = nil; bossNow = nil end
@@ -1455,7 +1523,17 @@ function Queue()
     C_Timer.After(0.3, function()
         local ok, err = pcall(Look)
         if not ok then queued = false; M.err = tostring(err) end
+        pub.Tell()
     end)
+end
+
+-- The trinket window and the buttons on screen add a function here to hear that something may have changed.
+M.watch = {}
+function pub.Tell()
+    for _, fn in ipairs(M.watch) do
+        local ok, err = pcall(fn)
+        if not ok then M.err = tostring(err) end
+    end
 end
 
 -- For another add-on that names the boss ahead: it asks for another look here.
@@ -1875,7 +1953,16 @@ function M:Command(rest)
     word = word:lower()
     local low, n = arg:lower(), tonumber(arg)
     local me = Me()
-    if word == "auto" or word == "ask" then
+    if (word == "" or word == "open") and ns.TrinketWindow then
+        ns.TrinketWindow(word == "open" or nil)
+        return
+    elseif word == "buttons" and M.ButtonsCommand then
+        M.ButtonsCommand(low)
+        return
+    elseif word == "undo" then
+        M.Undo()
+        return
+    elseif word == "auto" or word == "ask" then
         M.db.mode = word
         dismissed = nil
         ns.say(word == "auto" and "trinkets: swaps by itself, out of a fight." or "trinkets: shows a line to click when a better pair is waiting.")
@@ -2113,14 +2200,14 @@ function M:Command(rest)
             for i, l in ipairs(lines) do t[i] = l.text end
             print(("  your own pairs%s: %s"):format(Here(), table.concat(t, "; ")))
         end
-        print("  /pt trinkets auto | ask | usual <item> | usual worn | here | pair <place or kind> = <item>, <item> | pin <item> | unpin <item> | enemy <kind> | dungeon set or target | spec <name> | hold <seconds> | carrot on | off | pvp on | off | target")
+        print("  /pt trinkets | list | buttons | auto | ask | usual <item> | usual worn | here | pair <place or kind> = <item>, <item> | pin <item> | unpin <item> | enemy <kind> | dungeon set or target | spec <name> | hold <seconds> | carrot on | off | pvp on | off | target")
         return
     end
     Queue()
 end
 
 M.name = "Trinkets"
-M.desc = "Puts the right two trinkets on before the pull, or reminds you to. Tick your usual pair below, then make a pair of your own for a boss, a dungeon, a raid, a zone or a kind of enemy (put the two on and press a button below). Out of a fight the pair for where you are goes on by itself, or a line asks first; in a fight it waits and swaps as the fight ends. A pop-up names the pair when it changes and when you target a raid boss. Once a raid's bosses have been pulled in order, the pair for the next boss goes on as the last one dies. It also puts Carrot on a Stick on while you ride, and a pair of your choice on with an enemy player about. Each talent set keeps its own pairs, and a trinket you change by hand is left alone until the place, the enemy or the talent set changes. Works for every class."
+M.desc = "Puts the right two trinkets on before the pull, or reminds you to. Open the trinket window, click a picture and choose: a usual pair, then a pair of your own for any boss, dungeon, raid, zone or kind of enemy. Your two trinkets can also stand on screen as buttons that say what is on, why, and who is next. Out of a fight the pair for where you are goes on by itself, or a line asks first; in a fight it waits and swaps as the fight ends. A pop-up names the pair when it changes and when you target a raid boss. Once a raid's bosses have been pulled in order, the pair for the next boss goes on as the last one dies. It also puts Carrot on a Stick on while you ride, and a pair of your choice on with an enemy player about. Each talent set keeps its own pairs, and a trinket you change by hand is left alone until the place, the enemy or the talent set changes. Works for every class."
 
 -- Asked afresh each time: the page can be open while the talent set changes.
 local function Mine(what, id)
@@ -2138,7 +2225,13 @@ end
 
 local MODES = { "Swap for me", "Remind me (click to swap)" }
 function M:BuildOptions()
-    local o = {
+    local o = {}
+    if ns.TrinketWindow then
+        o[#o + 1] = { type = "button", label = "Open the trinket window", tip = "Every boss, place and kind of enemy with its pair. Click a trinket's picture to change it. Also /pt trinkets.",
+                      func = function() ns.TrinketWindow(true) end }
+    end
+    for _, c in ipairs(M.ButtonOptions and M.ButtonOptions() or {}) do o[#o + 1] = c end
+    for _, c in ipairs({
         { type = "choice", label = "When a better pair is waiting", values = MODES, tip = "The reminder is a line on screen naming the pair, which swaps it when clicked and goes away with a right-click. Either way nothing is swapped in a fight: it waits and goes on as the fight ends.",
           get = function() return Mode() == "ask" and MODES[2] or MODES[1] end,
           set = function(v) M:Command(v == MODES[2] and "ask" or "auto") end },
@@ -2170,15 +2263,15 @@ function M:BuildOptions()
         { type = "slider", label = "Keep the enemy's kind for (seconds)", min = 0, max = 600, step = 30,
           tip = "After you last targeted one, so the pair does not go back and forth between pulls.",
           get = Hold, set = function(v) M.db.hold = v; Queue() end },
-    }
+    }) do o[#o + 1] = c end
     local cd, me = ClassData(), Me()
     local key = cd and Spec(cd)
     local list = cd and ListOf(cd, key)
     if list and me then
         local entries = Entries(list)
         local held = Held(entries)
-        local any = false
-        for _, e in ipairs(entries) do
+        local any, window = false, ns.TrinketWindow ~= nil      -- the window has the usual pair and the rest: not twice
+        for _, e in ipairs(window and {} or entries) do
             if (held[e.id] or me.usual[e.id]) and not RIDERS[e.id] then
                 if not any then
                     any = true
@@ -2194,6 +2287,7 @@ function M:BuildOptions()
         if any then
             o[#o + 1] = { type = "button", label = "Make the two I have on my usual pair" .. (TwoSets() and " for this talent set" or ""), func = function() M:Command("usual worn") end }
         end
+        if not window then
         o[#o + 1] = { type = "header", label = TwoSets() and ("Your own pairs: %s"):format(SetName()) or "Your own pairs" }
         local built = Set()                        -- the talent set these lines were written for
         for _, l in ipairs(PairLines()) do
@@ -2223,6 +2317,7 @@ function M:BuildOptions()
         o[#o + 1] = { type = "button", label = "Make them my pair for my target's kind",
                       tip = "Undead, dragonkin, demon and so on, as the game names your target. For a kind of land or a place by name: /pt trinkets pair forest = worn.",
                       func = function() M:Command("pair target = worn") end }
+        end
         any = false
         for _, e in ipairs(entries) do
             if me.pins[e.id] then
@@ -2240,7 +2335,309 @@ function M:BuildOptions()
     M.options = o
 end
 
-M._test = { Pub = pub, Look = Look, Reloaded = function() manual, lastWorn = nil, nil end, Arrive = function(n) ARRIVE = n; arriving = nil end, Shown = function() return shown end, Kind = function() return shownKind end,
+-------------------------------------------------------------------------------
+-- For the trinket window (TrinketWindow.lua) and the buttons on screen (TrinketButtons.lua)
+-------------------------------------------------------------------------------
+M.Name, M.Icon, M.Mode = Name, Icon, Mode
+
+-- Picking by hand ---------------------------------------------------------------------------------------------------
+pub.pick = {}                               -- [slot] = a trinket picked while nothing could be swapped
+
+-- Puts one on in a slot now. One worn in the other slot changes places with it.
+function pub.PutOn(slot, id)
+    if Num(Call(GetInventoryItemID, "player", slot)) == id or not CanEquip() then return false end
+    if Num(Call(GetInventoryItemID, "player", slot == 13 and 14 or 13)) == id then
+        Call(PickupInventoryItem, slot == 13 and 14 or 13)
+        Call(PickupInventoryItem, slot)
+    else
+        local at = Held({ { id = id } })[id]
+        if not (at and at.bag) then return false end
+        C_Container.PickupContainerItem(at.bag, at.s)
+        EquipCursorItem(slot)
+    end
+    if Call(GetCursorInfo) ~= nil then Call(ClearCursor) end
+    return true
+end
+
+-- The picks waiting, as soon as nothing stands in the way. True where any went on. What was worn is noted first, so
+-- that the next look sees a change by hand and leaves it alone.
+function pub.TakePicks(worn)
+    if next(pub.pick) == nil then return false end
+    local busy = Busy()
+    if busy then
+        if busy ~= "fight" then C_Timer.After(1, Queue) end
+        return false
+    end
+    local picks, any = pub.pick, false
+    pub.pick = {}
+    lastWorn = worn
+    for _, slot in ipairs(SLOTS) do
+        if picks[slot] and pub.PutOn(slot, picks[slot]) then expecting[slot] = nil; any = true end
+    end
+    if any then C_Timer.After(SETTLE, Queue) end
+    return any
+end
+
+-- The player's own choice for a slot: on at once, or as the fight ends. Picking the same one again in a fight takes it back.
+function M.Wear(slot, id)
+    if pub.pick[slot] == id then
+        pub.pick[slot] = nil
+    else
+        local other = slot == 13 and 14 or 13
+        if pub.pick[other] == id then pub.pick[other] = nil end
+        pub.pick[slot] = Num(Call(GetInventoryItemID, "player", slot)) ~= id and id or nil
+    end
+    if M.on then Queue() else pub.TakePicks(lastWorn) end
+    pub.Tell()
+end
+
+-- The pair that was on before the last swap, put back and left alone like any change by hand.
+function M.Undo()
+    local was = toast and toast.was
+    if not was then ns.say("trinkets: no swap to undo.") return end
+    toast.was = nil
+    toast:Hide()
+    for _, slot in ipairs(SLOTS) do
+        if was[slot] and Num(Call(GetInventoryItemID, "player", slot)) ~= was[slot] then pub.pick[slot] = was[slot] end
+    end
+    Queue()
+end
+
+-- The pair that is waiting: put on, or left for now. And the player's own choice let go.
+function M.Take()
+    if not (last.plan and #last.plan > 0) or Busy() or not CanEquip() then return end
+    if Swap(last.plan, last.entries and Held(last.entries) or last.held) > 0 then tries = tries + 1 end
+    C_Timer.After(SETTLE, Queue)
+end
+function M.Leave() dismissed = triedKey; Queue() end
+function M.Release() manual = nil; pub.pick = {}; Queue(); pub.Tell() end
+
+-- What the buttons show: what is on, what waits and why.
+function M.State()
+    local l, s = last, { fight = Busy() == "fight", pick = pub.pick, worn = {}, want = {} }
+    for _, slot in ipairs(SLOTS) do
+        s.worn[slot] = Num(Call(GetInventoryItemID, "player", slot))
+        s.want[slot] = s.worn[slot]
+    end
+    local plan = l.plan or {}
+    s.picked = next(pub.pick) ~= nil
+    s.manual = manual ~= nil and #plan > 0
+    s.waiting = #plan > 0 and not manual and dismissed ~= PlanKey(plan) and not RideOnly(plan)
+    s.stuck = s.waiting and stuck
+    s.ask = Mode() == "ask"
+    s.inside = l.ctx and l.ctx.inside or false
+    if s.waiting then
+        for _, p in ipairs(plan) do s.want[p.slot] = p.id end
+        s.why = pub.Reasons(plan)[1]
+    end
+    local want = l.want or {}
+    if l.ctx and l.ctx.ride then s.label = "Riding"
+    elseif l.pairWhy and want[1] and pairSet[want[1].e.id] then s.label = (l.pairWhy:gsub("^your pair", "Your pair"))
+    elseif want[1] and (want[1].why == USUAL or (want[2] and want[2].why == USUAL)) then s.label = "Your usual pair"
+    elseif want[1] then s.label = "Best for here" end
+    local b = l.ctx and l.ctx.boss
+    if b and (b.name or BossName(b.id)) then s.boss, s.nextUp = b.name or BossName(b.id), b.ahead and true or false end
+    return s
+end
+
+-- Every trinket worn or in the bags, by name.
+function M.Choices()
+    local ids, out = {}, {}
+    pub.ownedAt = nil
+    for id in pairs(pub.Owned()) do ids[#ids + 1] = { id = id } end
+    local held = Held(ids)
+    for _, e in ipairs(ids) do
+        out[#out + 1] = { id = e.id, name = Name(e.id), slot = held[e.id] and held[e.id].slot, usable = Usable(e.id) }
+    end
+    table.sort(out, function(a, b) if a.name ~= b.name then return a.name < b.name end return a.id < b.id end)
+    return out
+end
+
+-- The pairs kept ----------------------------------------------------------------------------------------------------
+-- Raids on Forever and before it, so that a pair is shown for a place as it would be worn inside.
+local RAIDS = { ["hyjal summit"] = true, ["barrow deeps"] = true, ["onyxia's lair"] = true, ["molten core"] = true, ["blackwing lair"] = true,
+    ["naxxramas"] = true, ["zul'gurub"] = true, ["ruins of ahn'qiraj"] = true, ["temple of ahn'qiraj"] = true, ["ahn'qiraj"] = true }
+
+-- Answers what would be worn for a boss, a place or a kind with the trinkets held now: { id, id }, why, and the key
+-- of the player's own pair where one decides it. One of these serves a whole page: the bags are read once.
+function M.Previewer()
+    local cd = ClassData()
+    local list = ListOf(cd, (Spec(cd)))
+    if not list then return function() return {} end end
+    local entries = Entries(list)
+    local held, worn = Held(entries)
+    return function(p)
+        local c = { tags = {}, zones = { p.zone }, zone = p.zone, place = {}, enemy = {}, boss = p.boss }
+        for tag in pairs(p.zone and placeIndex[p.zone] or {}) do c.place[tag] = true end
+        for tag, on in pairs((p.zone and type(M.db.places) == "table" and M.db.places[p.zone]) or {}) do c.place[tag] = on or nil end
+        for _, kind in ipairs(p.zone and instIndex[p.zone] or {}) do c.enemy[kind] = true end
+        for _, kind in ipairs(p.boss and bossIndex[p.boss.id] or {}) do c.enemy[kind] = true end
+        if p.kind then c[(kindKnown[p.kind] and type(D.places) == "table" and D.places[p.kind]) and "place" or "enemy"][p.kind] = true end
+        for tag in pairs(c.place) do c.tags[tag] = true end
+        for kind in pairs(c.enemy) do c.tags[kind] = true end
+        if p.zone and RAIDS[p.zone] then c.tags.raid = true elseif p.zone and p.inside then c.tags.dungeon = true end
+        if p.zone and lowIndex[p.zone] then c.tags.lowmana = true end
+        local a, b, k = pairSet, pairWhy, pairKey                -- the look's own, put back after
+        TakePair(c)
+        local want, why, key = Pick(entries, c.tags, held, worn), pairWhy, pairKey
+        pairSet, pairWhy, pairKey = a, b, k
+        local tag                                               -- a condition that decided it, with no pair of the player's own
+        for i = 1, 2 do
+            local w = not key and want[i] and want[i].why
+            if w and w ~= USUAL and w ~= "pinned" then tag = tag or KIND_WORDS[w] or w end
+        end
+        return { want[1] and want[1].e.id, want[2] and want[2].e.id }, why, key, tag
+    end
+end
+
+-- The player's own pair under a key, and the usual pair, as { id, id }.
+function M.PairOf(key)
+    local me = Me()
+    local pr = me and me.pairs[key]
+    if type(pr) == "table" then return { pr[1], pr[2] } end
+end
+function M.Usual()
+    local me, ids = Me(), {}
+    for id in pairs(me and me.usual or {}) do ids[#ids + 1] = id end
+    table.sort(ids, function(a, b) local x, y = Name(a), Name(b) if x ~= y then return x < y end return a < b end)
+    return ids
+end
+
+-- The key a boss's pair is under: the one it has under any of its names, else its own name's.
+function M.BossPairKey(b)
+    local me = Me()
+    for _, name in ipairs(pub.NamesOf(b)) do
+        local k = pub.BossKey(name)
+        if k and me and type(me.pairs[k]) == "table" then return k end
+    end
+    return pub.BossKey(b.name)
+end
+
+-- Every change made in the window can be taken back once.
+local function Note(me)
+    local old = { me = me, pairs = {}, usual = {} }
+    for k, pr in pairs(me.pairs) do old.pairs[k] = type(pr) == "table" and { pr[1], pr[2], name = pr.name } or pr end
+    for id in pairs(me.usual) do old.usual[id] = true end
+    pub.old = old
+end
+local function Changed() manual = nil; Queue(); pub.Tell() end
+function M.CanUndoEdit() return pub.old ~= nil and pub.old.me == Me() end
+function M.UndoEdit()
+    local me, old = Me(), pub.old
+    if not (me and old and old.me == me) then return end
+    me.pairs, me.usual, pub.old = old.pairs, old.usual, nil
+    Changed()
+end
+
+function M.TogetherOK(a, b)
+    if not (a and b) then return true end
+    return a ~= b and not (GroupOf(a) and GroupOf(a) == GroupOf(b))
+end
+-- Keeps a pair under a key ("usual" is the usual pair). False where the two cannot be worn together.
+function M.SetPair(key, name, a, b)
+    local me = Me()
+    if not me or not (a or b) or not M.TogetherOK(a, b) then return false end
+    if not a then a, b = b, nil end
+    Note(me)
+    if key == "usual" then
+        me.usual = { [a] = true }
+        if b then me.usual[b] = true end
+    else
+        me.pairs[key] = { a, b, name = (not key:match("^@")) and name or nil }
+    end
+    Changed()
+    return true
+end
+function M.ForgetPair(key)
+    local me = Me()
+    if not me then return end
+    Note(me)
+    if key == "usual" then me.usual = {} else me.pairs[key] = nil end
+    Changed()
+end
+
+-- One trinket for another in the usual pair and every pair kept. A pair that has the new one already, or could not
+-- hold it beside its other, stays as it is. Returns how many changed.
+function M.Replace(out, into)
+    local me = Me()
+    if not me or out == into then return 0 end
+    Note(me)
+    local n = 0
+    if me.usual[out] and not me.usual[into] then
+        local fits = true
+        for id in pairs(me.usual) do if id ~= out and not M.TogetherOK(id, into) then fits = false end end
+        if fits then me.usual[out] = nil; me.usual[into] = true; n = n + 1 end
+    end
+    for _, pr in pairs(me.pairs) do
+        for i = 1, 2 do
+            if type(pr) == "table" and pr[i] == out and M.TogetherOK(pr[3 - i], into) then pr[i] = into; n = n + 1 end
+        end
+    end
+    if n == 0 then pub.old = nil end
+    Changed()
+    return n
+end
+
+-- The pages ---------------------------------------------------------------------------------------------------------
+-- Every raid with a boss order, shipped, set by hand or learnt from pulls: { key, name, bosses = { { id, name, dead, next } } }.
+function M.Raids()
+    local keys, names, out = {}, {}, {}
+    for name in pairs(type(D.order) == "table" and D.order or {}) do names[Key(name)] = name; keys[Key(name)] = true end
+    for _, from in ipairs({ M.db.order or {}, M.db.bossRooms or {} }) do for k in pairs(from) do keys[k] = true end end
+    for k in pairs(keys) do
+        local r, had = { key = k, name = names[k] or placeNames[k] or (k:gsub("^%l", string.upper)), bosses = {} }, {}
+        local function add(id, name)
+            if not name or had[id] then return end
+            had[id] = true
+            r.bosses[#r.bosses + 1] = { id = id, name = name, dead = pub.Killed(k, Num(id), name),
+                next = zoneNow == k and bossNow ~= nil and (bossNow.id == id or (Key(bossNow.name) ~= nil and Key(bossNow.name) == Key(name))) or false }
+        end
+        for _, row in ipairs(pub.Order(k) or {}) do add(pub.Named(row)) end
+        if #r.bosses == 0 then
+            local rooms = {}
+            for room in pairs(type(M.db.bossRooms) == "table" and type(M.db.bossRooms[k]) == "table" and M.db.bossRooms[k] or {}) do rooms[#rooms + 1] = room end
+            table.sort(rooms)
+            for _, room in ipairs(rooms) do for _, id in ipairs(pub.RoomBosses(k, room)) do add(id, BossName(id)) end end
+        end
+        if #r.bosses > 0 then out[#out + 1] = r end
+    end
+    table.sort(out, function(a, b) return (a.name:gsub("^The ", "")) < (b.name:gsub("^The ", "")) end)
+    return out
+end
+function M.Zone() return zoneNow or (Zones() or {})[1] end
+
+-- Places with a pair or a kind of their own, the one you are in first: { key, name, here, inside }.
+function M.Places()
+    local out, had = {}, {}
+    local function add(k, name, here)
+        if not k or had[k] then return end
+        had[k] = true
+        out[#out + 1] = { key = k, name = name or placeNames[k] or k, here = here, inside = instIndex[k] ~= nil }
+    end
+    local hk, hn = HerePlace()
+    add(hk, hn, true)
+    local rest, me = {}, Me()
+    for k, pr in pairs(me and me.pairs or {}) do
+        if not k:match("^[@!]") then rest[#rest + 1] = { k, type(pr) == "table" and pr.name or placeNames[k] or k } end
+    end
+    for k in pairs(instIndex) do rest[#rest + 1] = { k, placeNames[k] } end
+    table.sort(rest, function(a, b) return (tostring(a[2]):gsub("^The ", "")) < (tostring(b[2]):gsub("^The ", "")) end)
+    for _, r in ipairs(rest) do add(r[1], r[2]) end
+    return out
+end
+
+-- The kinds of enemy, then the kinds of land, as words.
+function M.Kinds()
+    local enemies, lands, t = {}, {}, {}
+    for _, kind in pairs(type(D.types) == "table" and D.types or {}) do t[kind] = true end
+    for kind in pairs(type(D.names) == "table" and D.names or {}) do t[kind] = true end
+    for kind in pairs(t) do enemies[#enemies + 1] = kind end
+    for kind in pairs(type(D.places) == "table" and D.places or {}) do lands[#lands + 1] = kind end
+    table.sort(enemies); table.sort(lands)
+    return enemies, lands
+end
+
+M._test = { Pub = pub, Look = Look, Short = function() if toast and toast:IsShown() then return toast.shownHead, toast.shownShort, toast.was ~= nil end end, Reloaded = function() manual, lastWorn = nil, nil end, Arrive = function(n) ARRIVE = n; arriving = nil end, Shown = function() return shown end, Kind = function() return shownKind end,
             Toast = function() if toast and toast:IsShown() then return toast.shownTitle, toast.shownSub end end,
             Boss = function() return bossNow end, AHEAD_HOLD = AHEAD_HOLD, ToastFrame = function() return toast end, Foe = function() return foeAt end,
             Click = function(button) Click(nil, button) end, Frame = function() return ev end,

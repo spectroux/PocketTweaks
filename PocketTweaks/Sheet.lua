@@ -2098,4 +2098,7 @@ M.options = {
     { type = "button", label = "Open it", func = Open },
 }
 
+-- The parts the trinket window and buttons are drawn with too, so that they look alike.
+ns.kit = { C = C, Text = Text, Fill = Fill, Edge = Edge, SetCool = SetCool, QColor = QColor }
+
 M._test = { TwoHander = TwoHander, Readable = Readable, C = C, Hex = Hex, FullName = FullName, WornDown = WornDown, DurabilityTip = DurabilityTip, RepairCost = RepairCost, Tree = Tree, S = S, Open = Open, Close = Close, Draw = Draw, StatItems = StatItems, WornSets = WornSets, SetTip = SetTip, PlaceWeapons = PlaceWeapons, BOSS_HIT = BOSS_HIT, SetItems = SetItems, TitleItems = TitleItems, EnchantLine = EnchantLine, Watch = Watch, HideFlyout = HideFlyout, Linger = Linger, LINGER = LINGER }
