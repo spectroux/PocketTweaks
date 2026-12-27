@@ -69,7 +69,7 @@ jobs:
             jq --arg patch "$patch" 'map(select(.gameVersionTypeID == 88568 and .name == $patch)) | .[0].id // empty')
           if [ -z "$version" ]; then echo "CurseForge has no Forever $patch."; exit 1; fi
           jq -n --arg name "Pocket Tweaks ${GITHUB_REF_NAME#v}" --argjson version "$version" --rawfile notes notes.md \
-            '{displayName: $name, gameVersions: [$version], releaseType: "beta", changelogType: "markdown", changelog: $notes}' > curse.json
+            '{displayName: $name, gameVersions: [$version], releaseType: "release", changelogType: "markdown", changelog: $notes}' > curse.json
           curl -sS --fail-with-body -H "X-Api-Token: $CF_API_KEY" -F "metadata=<curse.json" \
             -F "file=@PocketTweaks-${GITHUB_REF_NAME#v}-forever.zip;type=application/zip" "$site/api/projects/$id/upload-file"
         env:
