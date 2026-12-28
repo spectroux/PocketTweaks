@@ -9,9 +9,7 @@ Trinkets, with a window of its own.
 - Buttons on screen (off until you switch them on, in the window): your two trinkets, to click and use, with what is on, why, and who is next. Hover one to pick another. One picked in a fight goes on as the fight ends. Shift-drag moves them. `/pt trinkets buttons everywhere | instances | off`.
 - The pop-up is bigger, starts with the boss's name and has an Undo button. It waits while the pointer is on it.
 
-## 0.9.1
-
-Small fixes from a second read of the code.
+And fixes to the rest:
 
 - Character window: opened in a fight, Escape now closes it. A stat the game hides shows a dash, where it showed 0.
 - Spells you know are read the game's newer way first, so the dispel list, enemy cast list, low health warning, element shields, Leyline reminder and Restock keep working if the game drops its older calls.
