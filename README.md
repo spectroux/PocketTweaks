@@ -20,6 +20,8 @@ by spectroux
 
 ## Install
 
+It is on [CurseForge](https://www.curseforge.com/wow/addons/pocket-tweaks). By hand:
+
 1. Download the zip from the [latest release](https://github.com/spectroux/PocketTweaks/releases/latest).
 2. Unzip it into `World of Warcraft\_forever_\Interface\AddOns`, so that you have a `PocketTweaks` folder there.
 3. `/reload`, or start the game.
@@ -56,6 +58,14 @@ It needs no other add-on. A few tweaks add something when another add-on is ther
 | --- | --- |
 | Restock at merchants | Keeps the items you list topped up, with a list for each character. |
 | Ammo reminder | A line when ammo runs low, for bows, crossbows and guns. |
+
+Each character has a list of what to carry and how many. Open a merchant who sells it and you are topped back up.
+
+- Alt-click an item at a merchant to add it, or drop it on the Pocket Tweaks window.
+- In a city or inn, a line names anything you hold less than half of.
+- You set the most gold to spend in one visit. Hold Shift as the merchant opens to skip that one.
+- A mage's teleport and portal runes and Arcane Powder go on the list by themselves.
+- With a bow, crossbow or gun, a line warns you as ammo runs low and says how long it should last. The ammo you use goes on the list too.
 
 ### World and chat
 
