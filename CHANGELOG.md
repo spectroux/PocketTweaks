@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.10.1
+
+Small fixes, most of them so the add-on does less work in a fight.
+
+- Trinkets: your bags are read once in a fight, and again only when something in them changes.
+- Trinkets: the buttons on screen start 30 further left, clear of a boss frame there. Buttons you have moved stay where you put them.
+- Low health warning: only the potions, stones and spells it can suggest make it look at your bags again. Every cast used to.
+- Dispel list: with range fading off, nothing runs in the background, and every name goes back to solid as you switch it off.
+- Element shields: a burst of buff changes is read once, and wards your class can't cast are skipped.
+- Minimap button dock: a button whose border or background was hidden by its own add-on keeps it hidden after it leaves the dock.
+
 ## 0.10.0
 
 Trinkets, with a window of its own.

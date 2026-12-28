@@ -284,9 +284,28 @@ local function Name(id)
 end
 
 -- Every trinket worn or in the bags, by its number (looked at again a second later at the soonest).
+-- Every item in the bags: { id, bag, slot }. Read afresh out of a fight, where a swap goes by it. In one nothing can
+-- be swapped and every change of target looks again, so the list is kept until a bag changes.
+function pub.Bags()
+    local fight = Yes(Call(InCombatLockdown))
+    if fight and pub.bags then return pub.bags end
+    local out, C = {}, C_Container
+    if type(C) == "table" and C.GetContainerNumSlots and C.GetContainerItemID then
+        for bag = 0, tonumber(NUM_BAG_SLOTS) or 4 do
+            for s = 1, Num(Call(C.GetContainerNumSlots, bag)) or 0 do
+                local id = Num(Call(C.GetContainerItemID, bag, s))
+                if id then out[#out + 1] = { id, bag, s } end
+            end
+        end
+    end
+    pub.bags = fight and out or nil
+    return out
+end
+
 function pub.Owned()
     local now = GetTime()
     if pub.owned and pub.ownedAt and now - pub.ownedAt < 1 and now >= pub.ownedAt then return pub.owned end
+    if pub.owned and pub.bags and pub.ownedFrom == pub.bags and Yes(Call(InCombatLockdown)) then return pub.owned end
     local out = {}
     local function take(id)
         id = Num(id)
@@ -298,13 +317,9 @@ function pub.Owned()
         local id = Num(Call(GetInventoryItemID, "player", slot))
         if id and not RIDERS[id] then out[id] = true end
     end
-    local C = C_Container
-    if type(C) == "table" and C.GetContainerNumSlots and C.GetContainerItemID then
-        for bag = 0, tonumber(NUM_BAG_SLOTS) or 4 do
-            for s = 1, Num(Call(C.GetContainerNumSlots, bag)) or 0 do take(Call(C.GetContainerItemID, bag, s)) end
-        end
-    end
-    pub.owned, pub.ownedAt = out, now
+    local bags = pub.Bags()
+    for _, b in ipairs(bags) do take(b[1]) end
+    pub.owned, pub.ownedAt, pub.ownedFrom = out, now, bags
     return out
 end
 
@@ -346,14 +361,8 @@ local function Held(entries)
         worn[slot] = id
         if id and ids[id] and not held[id] then held[id] = { slot = slot } end
     end
-    local C = C_Container
-    if type(C) == "table" and C.GetContainerNumSlots and C.GetContainerItemID then
-        for bag = 0, tonumber(NUM_BAG_SLOTS) or 4 do
-            for s = 1, Num(Call(C.GetContainerNumSlots, bag)) or 0 do
-                local id = Num(Call(C.GetContainerItemID, bag, s))
-                if id and ids[id] and not held[id] then held[id] = { bag = bag, s = s } end
-            end
-        end
+    for _, b in ipairs(pub.Bags()) do
+        if ids[b[1]] and not held[b[1]] then held[b[1]] = { bag = b[2], s = b[3] } end
     end
     return held, worn
 end
@@ -1576,7 +1585,7 @@ function ns.trinketsFoe()
 end
 
 -------------------------------------------------------------------------------
--- The bags are not watched: they are read at each look, and a new target, a new place or the end of
+-- The bags bring no look: they are read at each one (in a fight, once until they change), and a new target, a new place or the end of
 -- a fight brings one soon enough after a trinket lands in them.
 local FREQUENT = { "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "PLAYER_TARGET_CHANGED", "PLAYER_REGEN_DISABLED",
                    "PLAYER_REGEN_ENABLED", "PLAYER_EQUIPMENT_CHANGED", "ENCOUNTER_START", "ENCOUNTER_END", "PLAYER_LEVEL_UP",
@@ -1655,6 +1664,9 @@ function M:Init()
     ev:RegisterEvent("PLAYER_LOGIN")
     ev:RegisterEvent("PLAYER_ENTERING_WORLD")
     pcall(ev.RegisterEvent, ev, "LOADING_SCREEN_DISABLED")
+    local bags = CreateFrame("Frame")              -- only forgets the list kept in a fight: it brings no look
+    for _, e in ipairs({ "BAG_UPDATE", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do pcall(bags.RegisterEvent, bags, e) end
+    bags:SetScript("OnEvent", function() pub.bags = nil end)
     ev:SetScript("OnEvent", function(...)
         local ok, err = pcall(OnEvent, ...)
         if not ok then M.err = tostring(err) end
@@ -2471,7 +2483,7 @@ end
 -- Every trinket worn or in the bags, by name.
 function M.Choices()
     local ids, out = {}, {}
-    pub.ownedAt = nil
+    pub.ownedAt, pub.ownedFrom = nil, nil
     for id in pairs(pub.Owned()) do ids[#ids + 1] = { id = id } end
     local held = Held(ids)
     for _, e in ipairs(ids) do

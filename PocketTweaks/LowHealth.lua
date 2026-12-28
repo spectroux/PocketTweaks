@@ -116,18 +116,35 @@ local function Pick()
     end
 end
 
--- A use of one of the items is told by the item's own spell.
-local function Used(spell)
-    if not Num(spell) then return end
-    used[spell] = GetTime()
+-- The spell of each stone and potion, asked of the game once. One it has yet to load is asked for again after the bags
+-- change, so a cast costs a look in a table and nothing more.
+local family, asked, unasked = {}, {}, true
+local function AskSpells()
+    unasked = false
     local get = C_Item and C_Item.GetItemSpell
     if not get then return end
-    local function Mark(id)
+    local function Note(id, what)
+        if asked[id] then return end
         local ok, _, s = pcall(get, id)
-        if ok and Num(s) and s == spell then return true end
+        if ok and Num(s) then asked[id] = true; family[s] = family[s] or what end
     end
-    for _, id in ipairs(STONES) do if Mark(id) then for _, other in ipairs(STONES) do used[other] = GetTime() end return end end
-    for _, p in ipairs(POTIONS) do if Mark(p[1]) then for _, other in ipairs(POTIONS) do used[other[1]] = GetTime() end return end end
+    for _, id in ipairs(STONES) do Note(id, "stone") end
+    for _, p in ipairs(POTIONS) do Note(p[1], "potion") end
+end
+
+-- The spells a suggestion may name, whatever the class.
+local mine = {}
+for _, list in pairs(SPELLS) do for _, s in ipairs(list) do for i = 3, #s do mine[s[i]] = true end end end
+
+-- A use of one of the items is told by the item's own spell. True when the cast was something this suggests.
+local function Used(spell)
+    if not Num(spell) then return false end
+    if mine[spell] then used[spell] = GetTime() return true end
+    if unasked then AskSpells() end
+    local what, now = family[spell], GetTime()
+    if what == "stone" then for _, id in ipairs(STONES) do used[id] = now end
+    elseif what == "potion" then for _, p in ipairs(POTIONS) do used[p[1]] = now end end
+    return what ~= nil
 end
 
 local function Under()
@@ -261,12 +278,12 @@ function M:Init()
     for _, name in ipairs({ "BAG_UPDATE_DELAYED", "BAG_UPDATE_COOLDOWN", "SPELL_UPDATE_COOLDOWN" }) do ev:RegisterEvent(name) end
     own:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
     own:SetScript("OnEvent", function(_, _, _, _, spell)
-        if not M.on then return end
-        Used(spell)
+        if not M.on or not Used(spell) then return end       -- any other cast changes nothing here
         lookedAt = nil
         Draw()
     end)
     ev:SetScript("OnEvent", function(_, event)
+        if event == "BAG_UPDATE_DELAYED" or event == "PLAYER_ENTERING_WORLD" then unasked = true end
         if event == "PLAYER_REGEN_DISABLED" then fighting = true
         elseif event == "PLAYER_REGEN_ENABLED" then fighting = false
         elseif event == "PLAYER_ENTERING_WORLD" then fighting = InCombatLockdown() and true or false end

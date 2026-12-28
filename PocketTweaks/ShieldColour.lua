@@ -205,8 +205,9 @@ end
 local function Learn()
     if Fighting() then return end
     Z.health = Ask(UnitHealthMax, "player") or Z.health
+    local class = select(2, UnitClass("player"))
     for _, kind in ipairs(KINDS) do
-        if kind.one then
+        if kind.one and (not kind.class or kind.class == class) then      -- another class's ward is never on you
             local most = Worded(kind)
             for _, id in ipairs(kind.ids) do
                 local aura = Ask(C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID, id)
@@ -484,6 +485,15 @@ local function Play(names, each)
     Go(1)
 end
 
+-- Buffs come and go in bursts, a group's worth at a time: one read for the lot, a moment after the first.
+local reading = false
+local function Read()
+    reading = false
+    if not (M.on and Z.container) or Fighting() then return end
+    Learn()
+    Lengths()
+end
+
 local ev
 local function OnEvent(_, event)
     -- switched off in a fight: what could not be put away then is put away as the fight ends
@@ -500,6 +510,10 @@ local function OnEvent(_, event)
         if Z.owed then Try() end
     elseif Z.container then
         if event == "SPELLS_CHANGED" and PotionBuffs() then Build(true) return end
+        if event == "UNIT_AURA" then
+            if not reading then reading = true; C_Timer.After(0.2, Read) end
+            return
+        end
         Learn()
         Lengths()
     end

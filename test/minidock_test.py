@@ -109,6 +109,8 @@ check('off in a fight: the others go back, the protected one waits', (ev('A.pare
 L.execute('COMBAT = false; Step(1.0); Step(0.2)')
 check('and goes back as the fight ends', (ev('P.parent == Minimap'), ev('next(T.held)')), (True, None))
 check('everything is as it began', (ev('A.w'), ev('A.border.shown'), ev('A.drag'), ev('C.w'), ev('A.points[1][4]')), (31, True, 'LeftButton', 32, 50))
+L.execute('A.border.shown = false; M.on = true; M:Toggled(); Step(1.0); Step(0.2); M.on = false; M:Toggled(); Step(1.0)')
+check('a border its own add-on had hidden stays hidden after', (ev('A.parent == Minimap'), ev('A.border.shown'), ev('A.background.shown'), ev('B.border.shown')), (True, False, True, True))
 print(f'{ok} pass' + (f', {len(fails)} FAIL' if fails else ''))
 for f in fails: print('  FAIL ' + f)
 sys.exit(1 if fails else 0)

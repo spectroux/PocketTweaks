@@ -22,7 +22,7 @@ if not (M and K) then return end
 local C, Text, Fill, Edge = K.C, K.Text, K.Fill, K.Edge
 local BLUE, GOLD = { 0.5, 0.83, 1 }, { 1, 0.82, 0.2 }
 local SIZE, GAP, PER, LINGER = 40, 4, 8, 0.25
-local AT = { "CENTER", 220, -150, "CENTER" }
+local AT = { "CENTER", 190, -150, "CENTER" }
 local QUESTION = 134400
 local SLOTS = { 13, 14 }
 

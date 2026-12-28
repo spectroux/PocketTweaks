@@ -114,6 +114,9 @@ local function Flatten(b, st, on)
         if not st.flat then
             st.flat = { coords = { b.icon:GetTexCoord() }, points = {}, w = b.icon:GetWidth(), h = b.icon:GetHeight() }
             for i = 1, (b.icon.GetNumPoints and b.icon:GetNumPoints() or 0) do st.flat.points[i] = { b.icon:GetPoint(i) } end
+            for _, key in ipairs({ "border", "background" }) do                -- one its own add-on hid stays hidden after
+                st.flat[key] = type(b[key]) == "table" and b[key].IsShown and b[key]:IsShown() == false and "hidden" or nil
+            end
         end
         for _, key in ipairs({ "border", "background" }) do
             if type(b[key]) == "table" and b[key].Hide then b[key]:Hide() end
@@ -124,7 +127,7 @@ local function Flatten(b, st, on)
         b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     elseif st.flat then
         for _, key in ipairs({ "border", "background" }) do
-            if type(b[key]) == "table" and b[key].Show then b[key]:Show() end
+            if type(b[key]) == "table" and b[key].Show and st.flat[key] ~= "hidden" then b[key]:Show() end
         end
         b.icon:ClearAllPoints()
         for _, p in ipairs(st.flat.points) do b.icon:SetPoint(p[1], p[2], p[3], p[4], p[5]) end

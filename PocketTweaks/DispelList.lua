@@ -286,6 +286,19 @@ local function Fade()
     end
 end
 
+-- The fade is looked at four times a second while it is wanted. Without it every row is made solid once, and nothing runs.
+local function Range()
+    if M.on and M.db.range ~= false then
+        if not ticker then ticker = C_Timer.NewTicker(0.25, Fade) end
+        Fade()
+        return
+    end
+    if ticker then ticker:Cancel(); ticker = nil end
+    for _, half in pairs(halves) do
+        for _, row in ipairs(half.rows) do pcall(row.container.SetAlpha, row.container, 1) end
+    end
+end
+
 local function Sampling()
     local on = moving or (untilTime ~= nil)
     sample:SetShown(on)
@@ -424,10 +437,10 @@ function M:Toggled()
     if not listener then return end
     if M.on then
         for _, e in ipairs(EVENTS) do listener:RegisterEvent(e) end
-        if not ticker then ticker = C_Timer.NewTicker(0.25, Fade) end
+        Range()
         if IsLoggedIn and IsLoggedIn() then Calm("begin", Begin) end
     else
-        if ticker then ticker:Cancel(); ticker = nil end
+        Range()
         moving = false
         Sampling()
         if Fighting() then
@@ -462,7 +475,7 @@ function M:Command(rest)
         Calm("place", Place)
     elseif word == "range" and (more == "on" or more == "off") then
         M.db.range = more ~= "off"
-        Fade()
+        Range()
     end
     ns.say("dispels: " .. (M.on and "on, " .. M:Status() or "off") .. ". test, move, reset, size 100, range on or off")
 end
@@ -476,7 +489,7 @@ M.options = {
     { type = "button", label = "Back to its first place and size", func = Reset },
     { type = "slider", label = "Size (%)", min = 50, max = 200, step = 5,
       get = Size, set = function(v) M.db.size = v; Calm("place", Place) end },
-    { type = "toggle", label = "Fade people out of range", get = function() return M.db.range ~= false end, set = function(v) M.db.range = v and true or false; Fade() end },
+    { type = "toggle", label = "Fade people out of range", get = function() return M.db.range ~= false end, set = function(v) M.db.range = v and true or false; Range() end },
 }
 
 M._test = { Halves = function() return halves end, Casts = function() return casts end, Late = function() return late end,
