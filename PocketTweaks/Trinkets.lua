@@ -72,8 +72,10 @@ local plain = ns.plain
 -- What a class with no list of its own goes by: nothing is scored, so only what the player has said counts.
 local pub = { ANY = { specs = { { key = "any", name = "your own pairs" } }, lists = { any = {} }, any = true } }
 
+pub.NAMELESS = 20                           -- looks put off (one a second) while the game has yet to name the place
+-- pub.newHere: no swap made since arriving; pub.agreed: the one the first look asked for; pub.nameless: looks put off
 local ev, line, label, hint
-local ARRIVE, arriving = 3, nil               -- after a loading screen, wait this long (s) before the first look
+local ARRIVE, arriving = 3, nil               -- after a loading screen, wait this long (s) before the first look; true while waiting
 local Queue, Swap                           -- defined further down; the line's clicks call them
 local shown, shownKind = nil, nil
 local seen = {}                             -- [enemy kind] = when a target of that kind was last seen
@@ -1394,12 +1396,7 @@ local function Look()
     queued = false
     -- Just in: the game has not named the place yet and tooltips still read as they did elsewhere. A swap now
     -- would be undone a moment later, and each one starts the trinket's wait. Look once it has settled.
-    local wait = arriving and arriving - GetTime() or 0
-    if wait > 0 then
-        C_Timer.After(wait + 0.05, Queue)
-        return
-    end
-    arriving = nil
+    if arriving then return end                    -- pub.Settle looks when it is done
     local cd = M.on and ClassData() or nil
     local key, specName = nil, nil
     if cd then key, specName = Spec(cd) end
@@ -1418,6 +1415,11 @@ local function Look()
     local held, worn = Held(entries)
     if pub.TakePicks(worn) then return end         -- one picked by hand goes on first; the next look sees it as yours
     local zones = Zones()
+    if pub.newHere and not zones[1] and pub.nameless < pub.NAMELESS then      -- nowhere yet: every place's own trinkets would come off
+        pub.nameless = pub.nameless + 1
+        C_Timer.After(1, Queue)
+        return
+    end
     if zones[1] ~= zoneNow then                    -- a new place: what was targeted and what was said belong to the old one
         if zoneNow ~= nil then wipe(seen); said = nil; bossNow = nil end
         zoneNow = zones[1]
@@ -1477,6 +1479,7 @@ local function Look()
     last = { ctx = ctx, want = want, plan = plan, held = held, worn = worn, spec = specName, entries = entries, pairWhy = pairWhy }
 
     if #plan == 0 or manual then
+        pub.newHere, pub.agreed = false, nil
         if #plan == 0 and not manual and not Busy() then
             local ok, err = pcall(ToastBoss, ctx, worn)
             if not ok then M.err = tostring(err) end
@@ -1491,11 +1494,17 @@ local function Look()
         Draw(dismissed ~= planKey and "hand" or nil, plan)
     elseif Mode() == "auto" then
         if busy == "fight" then
+            pub.newHere, pub.agreed = false, nil           -- long enough here by now
             Draw(dismissed ~= planKey and "fight" or nil, plan)
         elseif busy then
             Draw(nil)
             C_Timer.After(1, Queue)                 -- dead, casting, something on the cursor: look again shortly
+        elseif pub.newHere and pub.agreed ~= planKey then   -- the first swap after a loading screen: two looks have to agree on it
+            pub.agreed = planKey
+            Draw(nil)
+            C_Timer.After(SETTLE, Queue)
         else
+            pub.newHere, pub.agreed = false, nil
             local quiet = RideOnly(plan)            -- the carrot coming and going says nothing
             if tries == 0 and M.db.say ~= false and not quiet then
                 ns.say(("trinkets: put on %s%s."):format(PlanText(plan), Why(plan)))
@@ -1515,6 +1524,24 @@ local function Look()
         Draw(busy == "fight" and "askfight" or "ask", plan)
     end
     Tick()
+end
+
+-- After a loading screen: ARRIVE seconds, a tenth at a time. The game's clock can jump by seconds in the first frame
+-- drawn, and a single timer would be up at once; a tenth of a second here is at least one frame.
+local settling = 0
+function pub.Settle()
+    settling = settling + 1
+    if ARRIVE <= 0 then arriving = nil; return end
+    local mine, left = settling, math.floor(ARRIVE * 10 + 0.5)
+    arriving, pub.newHere, pub.agreed, pub.nameless = true, true, nil, 0
+    local function Step()
+        if mine ~= settling then return end
+        left = left - 1
+        if left > 0 then C_Timer.After(0.1, Step) return end
+        arriving = nil
+        Queue()
+    end
+    C_Timer.After(0.1, Step)
 end
 
 function Queue()
@@ -1580,7 +1607,7 @@ end
 
 local function OnEvent(_, event, a, b, _, _, e)
     if event == "PLAYER_LOGIN" then Listen() end
-    if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then arriving = GetTime() + ARRIVE end
+    if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" or event == "LOADING_SCREEN_DISABLED" then pub.Settle() end
     if event == "ACTIVE_TALENT_GROUP_CHANGED" and ns.ui and ns.ui.Rebuild then ns.ui.Rebuild() end      -- the page lists this set's pairs
     if event == "GET_ITEM_INFO_RECEIVED" then
         if not waiting[a] then return end
@@ -1627,6 +1654,7 @@ function M:Init()
     ev = CreateFrame("Frame")
     ev:RegisterEvent("PLAYER_LOGIN")
     ev:RegisterEvent("PLAYER_ENTERING_WORLD")
+    pcall(ev.RegisterEvent, ev, "LOADING_SCREEN_DISABLED")
     ev:SetScript("OnEvent", function(...)
         local ok, err = pcall(OnEvent, ...)
         if not ok then M.err = tostring(err) end
@@ -2637,7 +2665,7 @@ function M.Kinds()
     return enemies, lands
 end
 
-M._test = { Pub = pub, Look = Look, Short = function() if toast and toast:IsShown() then return toast.shownHead, toast.shownShort, toast.was ~= nil end end, Reloaded = function() manual, lastWorn = nil, nil end, Arrive = function(n) ARRIVE = n; arriving = nil end, Shown = function() return shown end, Kind = function() return shownKind end,
+M._test = { Pub = pub, Look = Look, Short = function() if toast and toast:IsShown() then return toast.shownHead, toast.shownShort, toast.was ~= nil end end, Reloaded = function() manual, lastWorn = nil, nil end, Arrive = function(n) ARRIVE = n; settling = settling + 1; arriving, pub.newHere, pub.agreed = nil, false, nil end, Shown = function() return shown end, Kind = function() return shownKind end,
             Toast = function() if toast and toast:IsShown() then return toast.shownTitle, toast.shownSub end end,
             Boss = function() return bossNow end, AHEAD_HOLD = AHEAD_HOLD, ToastFrame = function() return toast end, Foe = function() return foeAt end,
             Click = function(button) Click(nil, button) end, Frame = function() return ev end,

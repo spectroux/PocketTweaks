@@ -16,6 +16,7 @@ And fixes to the rest:
 - Trinkets: a swap waits while an enchant, an oil or a sharpening stone is waiting for an item.
 - The readme in the zip lists the Minimap button dock.
 - Restock and Ammo reminder share one gold limit for a merchant visit. Ammo bought on the same visit could go past the limit, and was bought even with Shift held.
+- Trinkets: no double swap as you log in. After a loading screen it waits until the game has named the place, and looks twice before the first change.
 - Trinkets: a pair you put on by hand stays on through a /reload. The pair tick boxes follow a change of talent set while the page is open.
 - Leyline reminder says when Attuned has run out. Element shields switched off in a fight are put away as it ends. The Minimap button dock gives back, shown, a button that was shown after it was docked.
 - Bigger text: the Group death alert, the dispel and purge messages and +Combat / -Combat go from 14 to 18, and the Crafting cooldowns line from 16 to 20. A size you set yourself is kept.
