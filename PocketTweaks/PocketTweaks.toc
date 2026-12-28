@@ -6,6 +6,7 @@
 ## OptionalDeps: EllesmereUI, Spy, SkyborneLeyLineConvergenceMarker, ForeverCDs
 ## SavedVariables: PocketTweaksDB
 ## X-Wago-ID: aN08XPNj
+## X-Curse-Project-ID: 1910763
 ## IconTexture: Interface\AddOns\PocketTweaks\Media\icon
 ## AddonCompartmentFunc: PocketTweaks_Open
 
