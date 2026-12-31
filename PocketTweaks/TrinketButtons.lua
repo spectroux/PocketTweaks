@@ -177,6 +177,19 @@ local function SlotTip(self)
     OpenFly(self)
 end
 
+-- Let go of after a Shift-drag, or a fight has started under it: after that the game would refuse.
+local function Drop()
+    if not B.moving then return end
+    B.moving = nil
+    B.root:StopMovingOrSizing()
+    local point, _, rel, x, y = B.root:GetPoint(1)
+    if point then M.db.buttonsAt = { point, math.floor((tonumber(x) or 0) + 0.5), math.floor((tonumber(y) or 0) + 0.5), rel or point } end
+    B.look()
+end
+local function Lift()
+    if IsShiftKeyDown() and not Fighting() then HideFly(); B.root:StartMoving(); B.moving = true end
+end
+
 local function Build()
     if B.root or Fighting() then return B.root ~= nil end
     local root = CreateFrame("Frame", "PocketTweaksTrinketButtons", UIParent)
@@ -218,16 +231,8 @@ local function Build()
         Edge(b.next, GOLD[1], GOLD[2], GOLD[3])
         b.next:Hide()
         b:RegisterForDrag("LeftButton")
-        b:SetScript("OnDragStart", function()
-            if IsShiftKeyDown() and not Fighting() then HideFly(); root:StartMoving(); B.moving = true end
-        end)
-        b:SetScript("OnDragStop", function()
-            if not B.moving then return end
-            B.moving = nil
-            root:StopMovingOrSizing()
-            local point, _, rel, x, y = root:GetPoint(1)
-            if point then M.db.buttonsAt = { point, math.floor((tonumber(x) or 0) + 0.5), math.floor((tonumber(y) or 0) + 0.5), rel or point } end
-        end)
+        b:SetScript("OnDragStart", Lift)
+        b:SetScript("OnDragStop", Drop)
         b:SetScript("OnEnter", SlotTip)
         b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
         b:SetScript("PostClick", function(...)
@@ -247,6 +252,10 @@ local function Build()
     plate.head:SetPoint("BOTTOMLEFT", root, "RIGHT", 10, 2)
     plate.sub = Text(plate, 12, C.dim)
     plate.sub:SetPoint("TOPLEFT", root, "RIGHT", 10, -3)
+    plate:RegisterForDrag("LeftButton")
+    plate:SetScript("OnDragStart", Lift)
+    plate:SetScript("OnDragStop", Drop)
+    B.look = K.Grip(plate, function() return B.moving end, "Shift-drag: move these")
     plate:Hide()
     B.plate = plate
     Place()
@@ -280,6 +289,16 @@ local function Words(s)
     if ahead and s.label:find(s.boss, 1, true) then return s.boss, s.nextUp and "next, your own pair is on" or "your own pair is on", C.white, s.worn, {} end
     return s.label, ahead or "", C.white, s.worn, {}
 end
+
+-- The tile in the Pocket Tweaks window: the same words, and the picture of the first trinket.
+function M:Tile()
+    local s = M.State()
+    local head, _, color, show = Words(s)
+    if not s.label and not s.picked and not s.waiting and not s.manual then head = "No pair set" end
+    local id = show[SLOTS[1]] or show[SLOTS[2]]
+    return head, color ~= C.white and color or nil, id and M.Icon(id) or nil
+end
+function M.Open() if ns.TrinketWindow then ns.TrinketWindow(true) end end
 
 function Refresh()
     local want = Wanted()
@@ -335,6 +354,7 @@ end
 ev:SetScript("OnEvent", function(_, event)
     if not B.root and M.ButtonsWhere() == "off" then return end
     if event == "PLAYER_REGEN_DISABLED" and B.root then              -- the last moment before the game locks them: a click uses, whatever waits
+        Drop()
         for _, slot in ipairs(SLOTS) do
             local b = B.slots[slot]
             if b.swaps and not Fighting() then b:SetAttribute("type1", "macro") end

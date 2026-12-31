@@ -2,7 +2,7 @@
 ## Title: |cff7fd4ffPocket|r Tweaks
 ## Notes: Small tweaks in one place, each one off until you tick it. /pt opens the window.
 ## Author: spectroux
-## Version: 0.10.1
+## Version: 0.12.1
 ## OptionalDeps: EllesmereUI, Spy, SkyborneLeyLineConvergenceMarker, ForeverCDs
 ## SavedVariables: PocketTweaksDB
 ## X-Wago-ID: aN08XPNj
@@ -20,6 +20,8 @@ SoundDevice.lua
 Release.lua
 SpiritTimer.lua
 Camera.lua
+ConsumeData.lua
+ConsumeBest.lua
 Restock.lua
 Ammo.lua
 Crates.lua
@@ -34,6 +36,10 @@ TrinketData.lua
 Trinkets.lua
 TrinketButtons.lua
 TrinketWindow.lua
+Consumables.lua
+ConsumablesScreen.lua
+StarterLists.lua
+ConsumablesWindow.lua
 Interrupted.lua
 LowHealth.lua
 SayLine.lua

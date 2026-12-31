@@ -1027,6 +1027,7 @@ local function Tree()
     end
     return best, #shown
 end
+ns.MainTree = Tree
 
 -- Where the picture, its fades, the veils and the floor go, by the options.
 local function Layout()
@@ -1282,6 +1283,27 @@ local function PutOn(id, c)
     HideFlyout()
 end
 
+-- Takes off what is in a slot, into the first free place of an ordinary bag (a quiver or a soul bag takes no gear).
+local BAG = "Interface\\Icons\\INV_Misc_Bag_08"
+local function TakeOff(id)
+    HideFlyout()
+    if InCombatLockdown() or Targeting() then return end
+    for bag = 0, NUM_BAG_SLOTS or 4 do
+        local free, family = Call(C_Container.GetContainerNumFreeSlots, bag)
+        if Num(free) > 0 and Num(family) == 0 then
+            for slot = 1, Num(Call(C_Container.GetContainerNumSlots, bag)) do
+                if not Call(C_Container.GetContainerItemInfo, bag, slot) then
+                    if Flag(CursorHasItem) then Call(ClearCursor) end
+                    Call(PickupInventoryItem, id)
+                    Call(C_Container.PickupContainerItem, bag, slot)
+                    return
+                end
+            end
+        end
+    end
+    ns.say("Character window: no room in your bags to take that off.")
+end
+
 local function FlyButton(i)
     local fly = S.fly
     if fly.buttons[i] then return fly.buttons[i] end
@@ -1300,11 +1322,13 @@ local function FlyButton(i)
     b:SetScript("OnEnter", function(self)
         if not GameTooltip then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetBagItem(self.c.bag, self.c.slot)
+        if self.c.off then GameTooltip:SetText("Take it off", 1, 1, 1); GameTooltip:AddLine("It goes into your bags.", C.dim[1], C.dim[2], C.dim[3])
+        else GameTooltip:SetBagItem(self.c.bag, self.c.slot) end
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", Leave)
     b:SetScript("OnClick", function(self)
+        if self.c.off then TakeOff(fly.owner.id) return end
         if self.c.link and IsModifiedClick and IsModifiedClick("CHATLINK") then Call(HandleModifiedItemClick, self.c.link) return end
         PutOn(fly.owner.id, self.c)
     end)
@@ -1319,6 +1343,7 @@ local function Flyout(owner, keep)
     end
     if InCombatLockdown() then return end
     local list = Choices(owner.id)
+    if C_Container and Link(owner.id) then list[#list + 1] = { off = true, icon = BAG } end     -- last, so what can be put on keeps its place
     if not S.fly then
         local fly = CreateFrame("Frame", nil, S.win)
         fly:SetFrameStrata("DIALOG")
@@ -1344,8 +1369,12 @@ local function Flyout(owner, keep)
         local b = FlyButton(i)
         b.c = c
         b.icon:SetTexture(c.icon)
-        SetCool(b.cd, Call(C_Container.GetContainerItemCooldown, c.bag, c.slot))
-        Edge(b, QColor(Num(c.q)))
+        b.icon:SetDesaturated(c.off == true)
+        if c.off then SetCool(b.cd, 0, 0, 0); Edge(b, 1, 1, 1, 0.25)
+        else
+            SetCool(b.cd, Call(C_Container.GetContainerItemCooldown, c.bag, c.slot))
+            Edge(b, QColor(Num(c.q)))
+        end
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", fly, "TOPLEFT", 4 + ((i - 1) % per) * 40, -4 - math.floor((i - 1) / per) * 40)
         b:Show()
@@ -1376,7 +1405,7 @@ local function SlotTip(self)
         GameTooltip:AddLine(" ")
         GameTooltip:AddLine("Enchant to put on: " .. self.want.want, C.bad[1], C.bad[2], C.bad[3], true)
     end
-    GameTooltip:AddLine("Right-click or hold Alt: what in your bags can go here", C.dim[1], C.dim[2], C.dim[3])
+    GameTooltip:AddLine(Link(self.id) and "Right-click or hold Alt: change it, or take it off" or "Right-click or hold Alt: what in your bags can go here", C.dim[1], C.dim[2], C.dim[3])
     GameTooltip:Show()
 end
 
@@ -2098,7 +2127,43 @@ M.options = {
     { type = "button", label = "Open it", func = Open },
 }
 
+-- A frame on the screen that Shift-drag moves from anywhere on it, its words too, and that is never in the way: a click
+-- meets it only while Shift is held out of a fight, and goes through to the game or what is under it otherwise. With `tip`
+-- it says so to a pointer resting on it. `held` answers whether it is being dragged, which a Shift let go of early must
+-- not break off. Gives back a function that looks again, for when it has been let go of.
+local grips = {}
+local function Grip(f, held, tip)
+    local function Look()
+        if (InCombatLockdown and InCombatLockdown()) or (not grips.fight and held()) then return end
+        local shift = not grips.fight and IsShiftKeyDown() and true or false
+        if f.SetMouseClickEnabled and f.SetMouseMotionEnabled then
+            f:SetMouseMotionEnabled(shift or (tip ~= nil and not grips.fight))
+            f:SetMouseClickEnabled(shift)
+        else
+            f:EnableMouse(shift)
+        end
+    end
+    if tip then
+        f:SetScript("OnEnter", function(self)
+            if not GameTooltip then return end
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
+            GameTooltip:SetText(tip, 1, 1, 1)
+            GameTooltip:Show()
+        end)
+        f:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    end
+    grips[#grips + 1] = Look
+    Look()
+    return Look
+end
+grips.ev = CreateFrame("Frame")
+for _, e in ipairs({ "MODIFIER_STATE_CHANGED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do grips.ev:RegisterEvent(e) end
+grips.ev:SetScript("OnEvent", function(_, event)
+    if event ~= "MODIFIER_STATE_CHANGED" then grips.fight = event == "PLAYER_REGEN_DISABLED" end      -- told just before the game locks some of them
+    for _, look in ipairs(grips) do look() end
+end)
+
 -- The parts the trinket window and buttons are drawn with too, so that they look alike.
-ns.kit = { C = C, Text = Text, Fill = Fill, Edge = Edge, SetCool = SetCool, QColor = QColor }
+ns.kit = { C = C, Text = Text, Fill = Fill, Edge = Edge, SetCool = SetCool, QColor = QColor, Grip = Grip }
 
 M._test = { TwoHander = TwoHander, Readable = Readable, C = C, Hex = Hex, FullName = FullName, WornDown = WornDown, DurabilityTip = DurabilityTip, RepairCost = RepairCost, Tree = Tree, S = S, Open = Open, Close = Close, Draw = Draw, StatItems = StatItems, WornSets = WornSets, SetTip = SetTip, PlaceWeapons = PlaceWeapons, BOSS_HIT = BOSS_HIT, SetItems = SetItems, TitleItems = TitleItems, EnchantLine = EnchantLine, Watch = Watch, HideFlyout = HideFlyout, Linger = Linger, LINGER = LINGER }

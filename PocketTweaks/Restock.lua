@@ -26,13 +26,11 @@
 -- are back to half or leave, a right-click dismisses it until you next come to rest or run low
 -- again, and a left click prints the list. Your bags are only looked at while you are resting.
 --
--- Water and food that step up: where an addon brings a table of consumables (ns.ConsumeBest; Pocket Tweaks has
--- none of its own yet), a vendor's water or plain food on the list stands for its kind. At a merchant the best
+-- Water and food that step up (ns.ConsumeBest): a vendor's water or plain food on the list stands for its kind. At a merchant the best
 -- water (or food) it sells that you can use is bought, and what you hold of any water still worth half of the best
 -- for your level counts towards the number kept. So Ice Cold Milk listed at 5 becomes Melon Juice at 15 and
 -- Sweet Nectar at 25 with no change to the list, and a merchant who sells only water you have outgrown is left
--- alone. Mark an item exact to buy that very one, or switch the kinds off for every item. Without such a table
--- every item is bought as it is listed.
+-- alone. Mark an item exact to buy that very one, or switch the kinds off for every item.
 --
 -- The idea is the Restocker addon's. The code is this addon's own.
 --
@@ -125,7 +123,7 @@ local function Redraw()
 end
 
 -------------------------------------------------------------------------------
--- Water and food by kind (ns.ConsumeBest ranks them, where there is one)
+-- Water and food by kind (ns.ConsumeBest ranks them)
 -------------------------------------------------------------------------------
 local function Level()
     local level = UnitLevel("player")
@@ -191,6 +189,7 @@ local function SetWant(id, want)
     end
     Redraw()
     Remind()
+    if ns.consumables then ns.consumables.Soon() end
     return true
 end
 
@@ -337,9 +336,10 @@ local function Resting()
     return ns.plain(r) and r and true or false
 end
 
--- What you hold less than half of: { id, have, want, name }, in the list's order. A water or food
--- that stands for its kind is named by the best of it you hold, or as water or food when none.
-local function Short()
+-- What is on the list and how much of it you hold: { id, listed, have, want, name }, in the list's order. A water or
+-- food that stands for its kind is named by the best of it you hold, or as water or food when none. And, of those,
+-- what you hold less than half of.
+local function Rows()
     local out, me, done = {}, Me(), {}
     for _, it in ipairs(me and me.items or {}) do
         local slot, ranked, top = KindOf(it)
@@ -347,15 +347,18 @@ local function Short()
             if not done[slot] then
                 done[slot] = true
                 local have, best = Held(ranked, top)
-                if have * 2 < it.want then
-                    out[#out + 1] = { id = best or it.id, have = have, want = it.want, name = best and Name(best) or KindWord(slot) }
-                end
+                out[#out + 1] = { id = best or it.id, listed = it.id, have = have, want = it.want, name = best and Name(best) or KindWord(slot) }
             end
         else
             local have = Have(it.id)
-            if have and have * 2 < it.want then out[#out + 1] = { id = it.id, have = have, want = it.want } end
+            if have then out[#out + 1] = { id = it.id, listed = it.id, have = have, want = it.want } end
         end
     end
+    return out
+end
+local function Short()
+    local out = {}
+    for _, r in ipairs(Rows()) do if r.have * 2 < r.want then out[#out + 1] = r end end
     return out
 end
 
@@ -417,7 +420,7 @@ function Remind()
         dismissed = nil                             -- left the city (or switched off): armed for next time
     end
     showing = text
-    if not text then
+    if not text or (ns.consumables and ns.consumables.Speaks and ns.consumables.Speaks()) then      -- its line in a city says this too
         if line then line:Hide() end
         return
     end
@@ -694,4 +697,6 @@ ns.restockList = {
         Buy(false)
     end,
     Showing = function() return showing end,
+    Rows = Rows,
+    Refresh = function() Remind() end,
 }

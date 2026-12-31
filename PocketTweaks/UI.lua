@@ -1,13 +1,14 @@
 -- The window: /pt
 --
--- One narrow column. Under the search box, "In your pocket": the tweaks that are switched on. Under that, "On the
--- shelf": the rest, a line for each group that opens when clicked. Every tweak has a tick box to switch it on or
--- off, and a click on its name opens it in place: what it does, its state right now, and its settings. The whole
--- column scrolls with the mouse wheel. With nothing switched on yet the top of it says so, and offers three to
--- start with.
+-- One narrow column. Under the search box and the two tiles, a heading for each group of tweaks: its name, a few
+-- words on what is in it, and how many of it are switched on. A click on a heading opens or folds it, and what is
+-- open is remembered. Each tweak is listed once, in its group, with a tick box to switch it on or off, and a click
+-- on its name opens it in place: what it does, its state right now, and its settings. Beside the search box, "On"
+-- shows only what is switched on. The whole column scrolls with the mouse wheel. With nothing switched on yet the
+-- top of it says so, and offers three to start with.
 --
--- Where a tweak sits (pocket or shelf) is settled as the window opens and stays put while it is open, so that a
--- tweak does not jump out from under the pointer as it is ticked.
+-- What "On" lists is settled as it is pressed (and as the window opens) and stays put after that, so that a tweak
+-- does not jump out from under the pointer as it is unticked.
 --
 -- A module describes its own controls and this file only draws them:
 -- An entry with hide = function() ... end is left out while that returns true.
@@ -39,8 +40,11 @@
 -- shows its description and state only. A module with M:BuildOptions() has it
 -- called each time it is opened, to fill M.options for the character you are on.
 --
--- Which group a tweak sits in is set in GROUPS below; one that is not named there may say
--- M.group = "combat" itself, and otherwise lands in a group called Other.
+-- A tweak with a window of its own has M.Open = function() end and M:Tile(), which gives its state in a word or two, the
+-- colour for it and the tile's picture. TILES below says which get a tile at the top of the window and a line in the minimap button's menu.
+--
+-- Which group a tweak sits in is set in GROUPS below; one that is not named there may say M.group = "tools" itself
+-- (or one of the four names from before 0.12, see WAS), and otherwise lands in a group called Other.
 --
 -- Everything is drawn from plain frames and flat textures, no Blizzard
 -- templates, so a client update that drops a template cannot break it.
@@ -48,33 +52,56 @@
 
 local ADDON, ns = ...
 
-local W, H, PAD, ROW = 460, 620, 12, 30
+local W, H, PAD, ROW = 460, 664, 12, 30
 local BAR, FOOT, LINE = 34, 26, 24               -- the title bar, the footer, one tweak's line in the column
 local INSET = 30                                 -- how far a tweak's settings sit in from the left
 local RW = W - INSET - PAD - 8                   -- a settings row: the column less the inset and room for the scroll bar
-local TOP = BAR + 8 + 24 + 8                     -- where the column starts: under the title bar and the search box
+local TILE = 54                                  -- a tile: the way into a tweak that has a window of its own
+local TOP = BAR + 8 + 24 + 8 + TILE + 8          -- where the column starts: under the title bar, the search box and the tiles
 local VIEWH = H - TOP - FOOT                     -- the height of the column on screen
 local ACC = { 0.498, 0.831, 1 }          -- the accent: a light blue
-local MANY = 12                                  -- with more tweaks on than this, the pocket names their groups
 local FIRST = { "camera", "trade", "stacktip" }  -- offered while nothing is switched on
+local TILES = { "trinkets", "consumables" }       -- the big ones, in this order
 local LINK = "discord.gg/4pSBaJEktU"             -- where bugs and ideas go; shown in the footer, to be copied
 local frame, selected, shownGroup
 local rows, used, pools = {}, {}, {}
 local rowOf, groups, groupOf = {}, {}, {}        -- [module] = its line; the groups in order; [module] = its group
+local sections = {}                              -- [name] = a section and its groups
 local scroll = { offset = 0, height = 0, view = 0 }
 local lines = {}                                 -- everything laid in the column, top to bottom
 local offered = {}                               -- [module] = true while it is one of the three offered on first open
-local home, open, query = {}, {}, ""             -- [module] = "pocket" or "shelf"; [group key] = its shelf is open; what is searched for
+local OPENED, FOLDED = 32, 44                    -- a group's heading: open, and folded with its few words under it
+local SHEET = "Interface\\AddOns\\" .. ADDON .. "\\Media\\groups"
+local remembered = false                         -- the groups left open last time have been read
+local home, open, query = {}, {}, ""             -- [module] = true where "On" lists it; [group key] = it is open; what is searched for
+local onlyOn, folded = false, {}                 -- "On" is pressed; [group key] = folded while it is
+local fresh = false                              -- nothing was switched on as the window opened
 local ui = { rows = rows, pools = pools, used = used, groups = groups, scroll = scroll, lines = lines, home = home, open = open }
 ns.ui = ui
 
+-- icon is a cell of Media\groups.tga, counted from 0 along its rows of four; it is white there, and tint colours it.
 local GROUPS = {
-    { key = "consumables", label = "Consumables", mods = { "ammo", "restock" } },
-    { key = "combat", label = "Combat", mods = { "trinkets", "shieldcolour", "castlist", "pvpfocus", "threatwarn", "release", "spirit", "partydeath", "dispelsay", "dispels", "combatsay" } },
-    { key = "world", label = "World and chat", mods = { "leyline", "camera", "trade", "sheet", "crates", "minidock" } },
-    { key = "account", label = "System", mods = { "graphics", "sound" } },
+    { key = "alerts", label = "Fight alerts", line = "Words on screen when something happens", icon = 0, tint = { 1, 0.7, 0.28 },
+      mods = { "threatwarn", "lowhealth", "partydeath", "interrupted", "dispelsay", "combatsay" } },
+    { key = "tools", label = "Fight tools", line = "Lists, buttons and bars you use", icon = 1, tint = { 1, 0.56, 0.56 },
+      mods = { "trinkets", "castlist", "dispels", "askcd", "shieldcolour", "worldtext" } },
+    { key = "pvp", label = "PvP", line = "Battlegrounds and enemy players", icon = 2, tint = { 0.84, 0.61, 1 },
+      mods = { "pvpfocus", "release", "spirit" } },
+    { key = "gear", label = "Gear and supplies", line = "What you wear and carry", icon = 3, tint = { 0.5, 0.83, 1 },
+      mods = { "consumables", "restock", "ammo", "durability", "sheet" } },
+    { key = "loot", label = "Loot and crafting", line = "Crates, cooldowns, Reals, stacks", icon = 4, tint = { 0.94, 0.78, 0.31 },
+      mods = { "crates", "craftcd", "real", "stacktip" } },
+    { key = "chat", label = "World and chat", line = "Out in the open, and the Trade channel", icon = 5, tint = { 0.5, 0.86, 0.6 },
+      mods = { "leyline", "trade", "guildnames" } },
+    { key = "screen", label = "Screen and sound", line = "Camera, minimap, graphics, audio", icon = 6, tint = { 0.72, 0.75, 0.82 },
+      mods = { "camera", "minidock", "graphics", "sound" } },
 }
+local WAS = { combat = "tools", consumables = "gear", world = "chat", account = "screen" }      -- the groups before 0.12, which a tweak may still name
 ui.GROUPS = GROUPS        -- an addon that adds tweaks may add their keys to a group's list, or a group of its own
+-- An addon with many tweaks may keep its groups together in a section, which has a heading of its own and comes after
+-- everything else: ui.SECTIONS.name = { label =, line =, tint = }, and section = "name" on each of its groups.
+local SECTIONS = {}
+ui.SECTIONS = SECTIONS
 
 -- Sorts the tweaks that are loaded into their groups. An empty group is left out.
 local function Sort()
@@ -82,10 +109,11 @@ local function Sort()
     wipe(groupOf)
     local placed = {}
     for _, g in ipairs(GROUPS) do
-        local one = { key = g.key, label = g.label, list = {} }
+        local one = { key = g.key, label = g.label, line = g.line, icon = g.icon, tint = g.tint, list = {},
+            section = SECTIONS[g.section or ""] and g.section or nil }
         for _, key in ipairs(g.mods) do
             local m = ns.mods[key]
-            if m and not placed[m] and (m.group == nil or m.group == g.key) then
+            if m and not placed[m] then
                 one.list[#one.list + 1] = m
                 placed[m] = true
             end
@@ -99,9 +127,12 @@ local function Sort()
             for _, g in ipairs(groups) do
                 if g.key == m.group then home = g end
             end
+            for _, g in ipairs(groups) do
+                if not home and g.key == WAS[m.group or ""] then home = g end
+            end
             if not home then
                 if not other then
-                    other = { key = "other", label = "Other", list = {} }
+                    other = { key = "other", label = "Other", line = "Everything else", icon = 11, list = {} }
                     groups[#groups + 1] = other
                 end
                 home = other
@@ -112,6 +143,25 @@ local function Sort()
     for i = #groups, 1, -1 do
         if #groups[i].list == 0 then table.remove(groups, i) end
     end
+    wipe(sections)
+    local inOrder = {}
+    for _, g in ipairs(groups) do                 -- the groups in no section first, then each section's together
+        if not g.section then inOrder[#inOrder + 1] = g end
+    end
+    for _, g in ipairs(groups) do
+        local name = g.section
+        if name and not sections[name] then
+            local c = SECTIONS[name]
+            sections[name] = { key = "section:" .. name, label = c.label or name, line = c.line, tint = c.tint, groups = {} }
+            for _, one in ipairs(groups) do
+                if one.section == name then
+                    inOrder[#inOrder + 1] = one
+                    table.insert(sections[name].groups, one)
+                end
+            end
+        end
+    end
+    for i, g in ipairs(inOrder) do groups[i] = g end
     for _, g in ipairs(groups) do
         for _, m in ipairs(g.list) do groupOf[m] = g end
     end
@@ -799,12 +849,35 @@ local function Matches(m)
     return hay:find(query, 1, true) ~= nil
 end
 
--- How many tweaks are on, and how many of a group's shelf are still off.
+-- How many tweaks are on.
 local function Counts()
     local on = 0
     for _, m in ipairs(ns.order) do if m.on then on = on + 1 end end
-    return on, #ns.order - on
+    return on
 end
+
+-- The tweaks with a tile, in order: those of TILES that are loaded.
+function ui.Big()
+    local mods = {}
+    for _, key in ipairs(TILES) do
+        local m = ns.mods[key]
+        if m and m.Open and m.Tile then mods[#mods + 1] = m end
+    end
+    return mods
+end
+
+-- Puts a tweak's state and picture on a tile, or on its line in the minimap button's menu: { mod, words, icon }.
+local function FillTile(t)
+    local ok, words, c, icon = pcall(t.mod.Tile, t.mod)
+    if not ok then words, c, icon = "", nil, nil end
+    if not t.mod.on then words, c = "Switched off", nil end
+    c = c or { 0.66, 0.67, 0.71 }
+    t.words:SetText(words or "")
+    t.words:SetTextColor(c[1], c[2], c[3])
+    t.icon:SetTexture(icon or 134400)
+    t.icon:SetDesaturated(not t.mod.on)
+end
+ui.FillTile = FillTile
 
 function ui.Refresh()
     if not frame or not frame:IsShown() then return end
@@ -819,17 +892,30 @@ function ui.Refresh()
             r.label:SetTextColor(0.79, 0.78, 0.81)
         end
     end
-    local on, off = Counts()
-    for m in pairs(offered) do if not m.on then off = off - 1 end end      -- the three offered above the shelf are not on it
-    body.pocket.count:SetText(on .. " on")
-    body.shelf.count:SetText(off .. (next(offered) and " others" or " more"))
+    body.only.label:SetText("On " .. Counts())
+    for _, t in ipairs(body.tiles) do
+        FillTile(t)
+        t.name:SetTextColor(t.mod.on and 1 or 0.79, t.mod.on and 1 or 0.78, t.mod.on and 1 or 0.81)
+    end
     if body.mini then body.mini.box.fill:SetShown(ns.MinimapShown and ns.MinimapShown() or false) end
     for _, g in ipairs(groups) do
-        local s = body.shelves[g.key]
-        if s then
-            local n = 0
-            for _, m in ipairs(g.list) do if home[m] == "shelf" and not m.on and not offered[m] then n = n + 1 end end
-            s.count:SetText(n .. (open[g.key] and "  -" or "  +"))
+        local h = body.heads[g.key]
+        if h then
+            local n, all = 0, 0
+            for _, m in ipairs(g.list) do
+                if not offered[m] then all = all + 1; if m.on then n = n + 1 end end      -- the three offered at the top are not under it
+            end
+            h.count:SetText(n .. " of " .. all .. " on")
+        end
+    end
+    for _, sec in pairs(sections) do
+        local h = body.heads[sec.key]
+        if h then
+            local n, all = 0, 0
+            for _, g in ipairs(sec.groups) do
+                for _, m in ipairs(g.list) do all = all + 1; if m.on then n = n + 1 end end
+            end
+            h.count:SetText(n .. " of " .. all .. " on")
         end
     end
     if selected then
@@ -921,6 +1007,40 @@ local function MakeRow(m)
     return r
 end
 
+-- The tiles under the search box: a click opens the tweak's own window.
+local function MakeTiles()
+    body.tiles = {}
+    local mods = ui.Big()
+    local w = (W - PAD * 2 - 8 * (#mods - 1)) / math.max(1, #mods)
+    for i, m in ipairs(mods) do
+        local t = CreateFrame("Button", nil, frame)
+        body.tiles[i] = t
+        t.mod = m
+        t:SetSize(w, TILE)
+        t:SetPoint("TOPLEFT", PAD + (i - 1) * (w + 8), -(BAR + 8 + 24 + 8))
+        t.bg = Tex(t, "BACKGROUND", 1, 1, 1, 0.05)
+        t.bg:SetAllPoints()
+        Border(t, 1, 1, 1, 0.12)
+        t.lit = Tex(t, "BORDER", ACC[1], ACC[2], ACC[3], 0.14)
+        t.lit:SetAllPoints()
+        t.lit:Hide()
+        t.icon = t:CreateTexture(nil, "ARTWORK")
+        t.icon:SetSize(34, 34)
+        t.icon:SetPoint("LEFT", 10, 0)
+        t.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        t.name = Text(t, 14)
+        t.name:SetPoint("TOPLEFT", t.icon, "TOPRIGHT", 10, -1)
+        t.name:SetText(m.name or m.key)
+        t.words = Text(t, 12)
+        t.words:SetPoint("BOTTOMLEFT", t.icon, "BOTTOMRIGHT", 10, 1)
+        t.words:SetWidth(w - 64)
+        t.words:SetWordWrap(false)
+        t:SetScript("OnClick", function() frame:Hide(); m.Open() end)
+        t:SetScript("OnEnter", function(self) self.lit:Show() end)
+        t:SetScript("OnLeave", function(self) self.lit:Hide() end)
+    end
+end
+
 -- A small heading in the column, with a count at its right.
 local function MakeHead(text)
     local h = CreateFrame("Frame", nil, body.content)
@@ -935,52 +1055,119 @@ local function MakeHead(text)
     return h
 end
 
--- A group's name over its tweaks in a full pocket.
-local function Label(g)
-    local l = body.labels[g.key]
-    if l then return l end
-    l = CreateFrame("Frame", nil, body.content)
-    body.labels[g.key] = l
-    l:SetSize(W - 2, 20)
-    l.label = Text(l, 11, 0.55, 0.54, 0.58)
-    l.label:SetPoint("BOTTOMLEFT", PAD + 22, 3)
-    l.label:SetText(g.label:lower())
-    l:Hide()
-    return l
+-- One picture of Media\groups.tga on a texture.
+local function Cell(t, n)
+    local x, y = (n % 4) / 4, math.floor(n / 4) / 4
+    t:SetTexCoord(x, x + 0.25, y, y + 0.25)
+end
+local RIGHT, DOWN = 12, 13          -- the two arrows in it
+
+local function IsOpen(g)
+    if onlyOn then return not folded[g.key] end
+    return open[g.key] and true or false
 end
 
--- A group's line on the shelf: its name, how many of it are still off, and a click opens or shuts it.
-local function Shelf(g)
-    local s = body.shelves[g.key]
-    if s then return s end
-    s = CreateFrame("Button", nil, body.content)
-    body.shelves[g.key] = s
-    s:SetSize(W - 2, ROW)
-    s.rule = Tex(s, "ARTWORK", 1, 1, 1, 0.08)
-    s.rule:SetPoint("TOPLEFT"); s.rule:SetPoint("TOPRIGHT"); s.rule:SetHeight(1)
-    s.hover = Tex(s, "BACKGROUND", 1, 1, 1, 0.05)
-    s.hover:SetAllPoints()
-    s.hover:Hide()
-    s.label = Text(s, 13, 0.79, 0.78, 0.81)
-    s.label:SetPoint("LEFT", PAD, 0)
-    s.label:SetText(g.label)
-    s.count = Text(s, 11, 0.55, 0.54, 0.58)
-    s.count:SetPoint("RIGHT", -PAD - 6, 0)
-    s.count:SetJustifyH("RIGHT")
-    s.group = g
-    s:SetScript("OnClick", function()
-        open[g.key] = (not open[g.key]) or nil
-        if not open[g.key] and selected and home[selected] == "shelf" and groupOf[selected] == g then selected = nil end
-        ui.Layout()
-    end)
-    s:SetScript("OnEnter", function(self) self.hover:Show() end)
-    s:SetScript("OnLeave", function(self) self.hover:Hide() end)
-    s:Hide()
-    return s
+local function Holds(g, m)                       -- whether a group, or a section, has this tweak in it
+    local at = groupOf[m]
+    return at ~= nil and (at == g or (at.section ~= nil and sections[at.section] == g))
 end
 
--- Lays the column out afresh: what is in the pocket, what is on the shelf, and the open tweak's settings under
--- its line. Called when a tweak is opened or shut, a shelf is clicked, the search changes, or the window opens.
+-- Opens the group a tweak is in, and the section that group is in.
+local function Unfold(g)
+    local sec = g.section and sections[g.section]
+    for _, one in ipairs({ g, sec }) do
+        if onlyOn then folded[one.key] = nil else open[one.key] = true end
+    end
+end
+
+-- A click on a heading: opens or folds its group, keeps that for next time, and brings what it opened into sight.
+local function Fold(g)
+    local now = not IsOpen(g)
+    if onlyOn then
+        folded[g.key] = (not now) or nil          -- "On" starts with every group open, each time
+    else
+        open[g.key] = now or nil
+        local s = Saved()
+        if s then
+            s.open = {}
+            for key in pairs(open) do s.open[key] = true end
+        end
+    end
+    if not now and selected and Holds(g, selected) and not offered[selected] then selected = nil end
+    ui.Layout()
+    local h = body.heads[g.key]
+    if now and h and h.bottom and h.bottom > scroll.offset + scroll.view then
+        scroll.offset = math.min(h.y, h.bottom - scroll.view)
+        Place()
+    end
+end
+
+-- A group's heading: its picture and name, a few words on what is in it while it is folded, how many are on, an arrow.
+local function Heading(g)
+    local h = body.heads[g.key]
+    if h then return h end
+    h = CreateFrame("Button", nil, body.content)
+    body.heads[g.key] = h
+    h:SetSize(W - 2, OPENED)
+    h.bg = Tex(h, "BACKGROUND", 0.067, 0.067, 0.086)
+    h.bg:SetAllPoints()
+    h.rule = Tex(h, "BORDER", 1, 1, 1, 0.08)
+    h.rule:SetPoint("TOPLEFT"); h.rule:SetPoint("TOPRIGHT"); h.rule:SetHeight(1)
+    h.hover = Tex(h, "ARTWORK", 1, 1, 1, 0.05)
+    h.hover:SetAllPoints()
+    h.hover:Hide()
+    local c = g.tint or { 0.72, 0.75, 0.82 }
+    h.icon = h:CreateTexture(nil, "OVERLAY")
+    h.icon:SetTexture(SHEET)
+    h.icon:SetSize(18, 18)
+    h.icon:SetPoint("LEFT", PAD - 2, 0)
+    h.icon:SetVertexColor(c[1], c[2], c[3])
+    Cell(h.icon, tonumber(g.icon) or 11)
+    h.arrow = h:CreateTexture(nil, "OVERLAY")
+    h.arrow:SetTexture(SHEET)
+    h.arrow:SetSize(14, 14)
+    h.arrow:SetPoint("RIGHT", -PAD - 2, 0)
+    h.arrow:SetVertexColor(0.6, 0.6, 0.64)
+    h.count = Text(h, 12, 0.6, 0.6, 0.64)
+    h.count:SetPoint("RIGHT", h.arrow, "LEFT", -6, 0)
+    h.count:SetJustifyH("RIGHT")
+    h.label = Text(h, 14)
+    h.label:SetText(g.label)
+    h.inset = PAD + 24
+    if g.groups then                             -- a section's: its colour behind it and down its edge, and no picture
+        h.icon:Hide()
+        h.inset = PAD
+        h.bg:SetColorTexture(0.067 + c[1] * 0.09, 0.067 + c[2] * 0.09, 0.086 + c[3] * 0.09)
+        h.edge = Tex(h, "ARTWORK", c[1], c[2], c[3])
+        h.edge:SetPoint("TOPLEFT"); h.edge:SetPoint("BOTTOMLEFT"); h.edge:SetWidth(3)
+        h.label:SetTextColor(c[1], c[2], c[3])
+    end
+    h.line = Text(h, 12, 0.6, 0.6, 0.64)
+    h.line:SetPoint("TOPLEFT", h.inset, -23)
+    h.line:SetWidth(W - PAD * 2 - 24 - 100)
+    h.line:SetText(g.line or "")
+    h:SetScript("OnClick", function() Fold(h.group) end)
+    h:SetScript("OnEnter", function(self) self.hover:Show() end)
+    h:SetScript("OnLeave", function(self) self.hover:Hide() end)
+    h:Hide()
+    return h
+end
+
+-- Draws a heading open or folded, and returns its height.
+local function Dress(h, g, isOpen)
+    h.group = g
+    local words = not isOpen and type(g.line) == "string" and g.line ~= ""
+    local tall = words and FOLDED or OPENED
+    h:SetHeight(tall)
+    h.label:ClearAllPoints()
+    if words then h.label:SetPoint("TOPLEFT", h.inset, -6) else h.label:SetPoint("LEFT", h.inset, 0) end
+    h.line:SetShown(words and true or false)
+    Cell(h.arrow, isOpen and DOWN or RIGHT)
+    return tall
+end
+
+-- Lays the column out afresh: the headings, the tweaks under the open ones, and the open tweak's settings under its
+-- line. Called when a tweak is opened or shut, a heading is clicked, the search changes, or the window opens.
 function ui.Layout()
     if not frame then return end
     for _, f in ipairs(lines) do f:Hide() end
@@ -1041,8 +1228,8 @@ function ui.Layout()
 
     body.Panel(false)
     body.panel.y, body.panel.h = 0, 0
-    wipe(offered)
-    local on = Counts()
+    Lit(body.all, not onlyOn)
+    Lit(body.only, onlyOn)
     if query ~= "" then
         local n = 0
         Put(body.found, 26)
@@ -1057,23 +1244,7 @@ function ui.Layout()
             Put(body.nothing, 30, PAD)
         end
     else
-        local pocketed = false
-        for _, m in ipairs(ns.order) do if home[m] == "pocket" then pocketed = true break end end
-        if pocketed then
-            Put(body.pocket, 26)
-            for _, g in ipairs(groups) do
-                local named = on <= MANY
-                for _, m in ipairs(g.list) do
-                    if home[m] == "pocket" then
-                        if not named then            -- a full pocket is easier to read with its groups named
-                            named = true
-                            Put(Label(g), 20)
-                        end
-                        Tweak(m)
-                    end
-                end
-            end
-        else
+        if fresh and not onlyOn then
             -- nothing switched on as the window opened: say so, and offer three to start with
             y = y + 14
             Put(body.empty, 30, PAD + 4)
@@ -1083,23 +1254,44 @@ function ui.Layout()
             body.first.count:SetText("")
             for _, key in ipairs(FIRST) do
                 local m = ns.mods[key]
-                if m then offered[m] = true; Tweak(m) end
+                if m and offered[m] then Tweak(m) end
             end
             y = y + 8
         end
-        Put(body.shelf, 34)
+        local any, last, shut = false, nil, false            -- last: the section being laid out; shut: it is folded
         for _, g in ipairs(groups) do
-            local any = false
-            for _, m in ipairs(g.list) do if home[m] == "shelf" and not offered[m] then any = true break end end
-            if any then
-                Put(Shelf(g), ROW)
-                if open[g.key] then
-                    for _, m in ipairs(g.list) do
-                        if home[m] == "shelf" and not offered[m] then Tweak(m) end
-                    end
-                    y = y + 6
+            local list = {}
+            for _, m in ipairs(g.list) do
+                if onlyOn then
+                    if home[m] or m.on then list[#list + 1] = m end
+                elseif not offered[m] then
+                    list[#list + 1] = m
                 end
             end
+            local sec = g.section and sections[g.section]
+            if #list > 0 and sec and sec ~= last then
+                any, last = true, sec
+                shut = not IsOpen(sec)
+                local h = Heading(sec)
+                Put(h, Dress(h, sec, not shut))
+                h.bottom = y
+            end
+            if #list > 0 and not (sec and shut) then
+                any = true
+                local h, isOpen = Heading(g), IsOpen(g)
+                Put(h, Dress(h, g, isOpen))
+                if isOpen then
+                    y = y + 3
+                    for _, m in ipairs(list) do Tweak(m) end
+                    y = y + 6
+                end
+                h.bottom = y
+                if sec then body.heads[sec.key].bottom = y end
+            end
+        end
+        if not any then
+            body.nothing:SetText("Nothing is switched on. All shows every tweak there is.")
+            Put(body.nothing, 30, PAD)
         end
     end
     if query == "" and ns.MinimapButton then              -- last, the one setting that is the window's own
@@ -1112,9 +1304,34 @@ function ui.Layout()
     ui.Refresh()
 end
 
--- Settles which tweaks are in the pocket: the ones that are on now.
+-- Settles what "On" lists: the tweaks that are on now.
 local function Arrange()
-    for _, m in ipairs(ns.order) do home[m] = m.on and "pocket" or "shelf" end
+    for _, m in ipairs(ns.order) do home[m] = m.on or nil end
+end
+
+-- As the window opens: also whether nothing is on yet, which brings out the three to start with.
+local function Opened()
+    Arrange()
+    wipe(offered)
+    fresh = Counts() == 0
+    if fresh then
+        for _, key in ipairs(FIRST) do
+            local m = ns.mods[key]
+            if m then offered[m] = true end
+        end
+    end
+end
+
+-- The two buttons beside the search box: every tweak, or only those that are on.
+function ui.OnlyOn(on)
+    onlyOn = on and true or false
+    wipe(folded)
+    Arrange()
+    query = ""
+    if body.search then body.search:SetText("") end
+    if onlyOn and selected and not selected.on then selected = nil end
+    scroll.offset = 0
+    ui.Layout()
 end
 
 -- Opens a tweak in place: its line, and under it what it does, its state and its settings.
@@ -1122,14 +1339,14 @@ Select = function(m)
     if not m or not frame then return end
     local same = m == selected
     selected = m
-    if not home[m] then home[m] = m.on and "pocket" or "shelf" end
+    if onlyOn and not (home[m] or m.on) then onlyOn = false end      -- one that is off is not in the list of those that are on
     local g = groupOf[m]
     shownGroup = g or shownGroup
     if query ~= "" and not Matches(m) then
         query = ""
         if body.search then body.search:SetText("") end
     end
-    if g and home[m] == "shelf" then open[g.key] = true end
+    if g and (onlyOn or not offered[m]) then Unfold(g) end
     local s = Saved()
     if s then
         s.last = m.key
@@ -1167,7 +1384,7 @@ function ui.Rebuild()
     if frame and frame:IsShown() and selected then Select(selected) end
 end
 
--- Opens a group's shelf by its key or its table, and the tweak last looked at in that group.
+-- Opens a group by its key or its table, and the tweak last looked at in that group.
 function ui.Group(g)
     if type(g) == "string" then
         for _, one in ipairs(groups) do
@@ -1176,7 +1393,7 @@ function ui.Group(g)
     end
     if type(g) ~= "table" then return end
     shownGroup = g
-    open[g.key] = true
+    Unfold(g)
     local s = Saved()
     if s then s.group = g.key end
     local last = s and type(s.lastIn) == "table" and ns.mods[s.lastIn[g.key] or ""]
@@ -1199,9 +1416,6 @@ function ui.Query() return query end
 function ui.Changed()
     if not frame then return end
     Sort()
-    for _, m in ipairs(ns.order) do
-        if not home[m] then home[m] = m.on and "pocket" or "shelf" end
-    end
     ui.Layout()
 end
 
@@ -1258,7 +1472,7 @@ local function Build()
     close:SetScript("OnClick", function() frame:Hide() end)
 
     -- the search box
-    local search = Edit(frame, W - PAD * 2, 40)
+    local search = Edit(frame, W - PAD * 2 - 8 - 44 - 60, 40)
     body.search = search
     search:SetPoint("TOPLEFT", PAD, -(BAR + 8))
     search:SetHeight(24)
@@ -1273,6 +1487,19 @@ local function Build()
     search:SetScript("OnEscapePressed", function(self) self:SetText(""); self:ClearFocus(); ui.Search("") end)
     search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
 
+    -- beside it: every tweak, or only those that are on
+    body.only = Button(frame, 60, 24)
+    body.only:SetPoint("TOPRIGHT", -PAD, -(BAR + 8))
+    body.only.tip = "Only the tweaks that are switched on."
+    body.only:SetScript("OnClick", function() ui.OnlyOn(true) end)
+    body.all = Button(frame, 44, 24)
+    body.all:SetPoint("RIGHT", body.only, "LEFT", 0, 0)
+    body.all.label:SetText("All")
+    body.all.tip = "Every tweak, on or off."
+    body.all:SetScript("OnClick", function() ui.OnlyOn(false) end)
+
+    MakeTiles()
+
     -- the column: a window onto a strip of lines that the mouse wheel moves
     local view = CreateFrame("Frame", nil, frame)
     body.view = view
@@ -1284,7 +1511,11 @@ local function Build()
     view:SetScript("OnMouseWheel", function(_, delta) ui.ScrollBy(-(tonumber(delta) or 0) * ROW * 2) end)
     body.content = CreateFrame("Frame", nil, view)
     body.content:SetSize(W - 2, 10)
-    body.thumb = Tex(view, "OVERLAY", 1, 1, 1, 0.22)
+    -- on a frame of its own over the column, or the headings would cover it
+    local above = CreateFrame("Frame", nil, view)
+    above:SetAllPoints()
+    above:SetFrameLevel((tonumber((view:GetFrameLevel())) or 1) + 20)
+    body.thumb = Tex(above, "OVERLAY", 1, 1, 1, 0.22)
     body.thumb:SetWidth(3)
     body.thumb:Hide()
 
@@ -1301,11 +1532,9 @@ local function Build()
     function body.Panel(on) for _, t in ipairs(panel.parts) do t:SetShown(on) end end
     body.Panel(false)
 
-    body.pocket = MakeHead("IN YOUR POCKET")
-    body.shelf = MakeHead("ON THE SHELF")
     body.found = MakeHead("MATCHES")
     body.first = MakeHead("THREE THAT SUIT MOST CHARACTERS")
-    body.shelves, body.labels = {}, {}
+    body.heads = {}
     local function Line(size, r, g, b, width, wrap)
         local fs = Text(body.content, size, r, g, b)
         fs:SetWidth(width)
@@ -1399,11 +1628,20 @@ function ns.ToggleUI(show)
     local was = frame:IsShown()
     frame:Show()
     frame:Raise()
-    if not was or not next(home) then         -- what is in the pocket is settled as the window opens, from the top
-        Arrange()
+    if not was then                           -- what "On" lists is settled as the window opens, from the top
+        Opened()
         scroll.offset = 0
-        if selected and home[selected] == "shelf" and groupOf[selected] then open[groupOf[selected].key] = true end
+        if not remembered then                -- the first time since logging in: the groups left open last time
+            remembered = true
+            local s = Saved()
+            if s and type(s.open) == "table" then
+                for key, yes in pairs(s.open) do if yes then open[key] = true end end
+            elseif not fresh and groups[1] then
+                open[groups[1].key] = true
+            end
+        end
     end
+    if onlyOn and selected and not selected.on then selected = nil end      -- unticked last time: no longer in the list "On" shows
     if selected then Select(selected) else ui.Layout() end
 end
 

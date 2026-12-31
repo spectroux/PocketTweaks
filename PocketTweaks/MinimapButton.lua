@@ -1,11 +1,12 @@
 -- The minimap button: a small pocket on the edge of the minimap that opens the window.
 --
--- A left-click opens or shuts the window. A drag moves the button round the minimap's edge, and where it is
+-- Pointed at, it shows a small menu: the tweaks with a window of their own, how each stands, and all the tweaks. A
+-- left-click opens or shuts the window with every tweak in it. A drag moves the button round the minimap's edge, and where it is
 -- left is kept. It can be hidden: the box at the foot of the window, a right-click on the button, or
 -- /pt minimap, which also brings it back.
 --
--- It is made at login only if it is to be shown, and nothing runs while it sits there: the one OnUpdate is on
--- only for as long as the button is being dragged.
+-- It is made at login only if it is to be shown, its menu the first time it is pointed at, and nothing runs while it
+-- sits there: the one OnUpdate is on only for as long as the button is being dragged.
 
 local ADDON, ns = ...
 
@@ -62,6 +63,89 @@ local function Follow()
     Place()
 end
 
+-------------------------------------------------------------------------------
+-- The menu
+-------------------------------------------------------------------------------
+local LINGER, WIDE, HIGH = 0.25, 250, 34          -- seconds it stays once the pointer has left; a line's size
+local menu, dragging
+
+local function Shut() if menu then menu:Hide() end end
+
+-- Shut once the pointer has been off both the button and the menu for a moment, so that it can cross from one to the other.
+local function Leaving()
+    C_Timer.After(LINGER, function()
+        if menu and menu:IsShown() and not menu:IsMouseOver() and not (button and button:IsMouseOver()) then Shut() end
+    end)
+end
+
+local function MenuLine(y, name, func)
+    local K = ns.kit
+    local b = CreateFrame("Button", nil, menu)
+    b:SetSize(WIDE - 2, HIGH)
+    b:SetPoint("TOPLEFT", menu, "TOPLEFT", 1, -y)
+    b.lit = K.Fill(b, { 0.498, 0.831, 1, 0.16 })
+    b.lit:SetAllPoints()
+    b.lit:Hide()
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetSize(22, 22)
+    b.icon:SetPoint("LEFT", b, "LEFT", 10, 0)
+    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b.name = K.Text(b, 13, K.C.white)
+    b.name:SetPoint("LEFT", b, "LEFT", 42, 0)
+    b.name:SetText(name)
+    b.words = K.Text(b, 11, K.C.dim)
+    b.words:SetPoint("RIGHT", b, "RIGHT", -10, 0)
+    b.words:SetPoint("LEFT", b.name, "RIGHT", 10, 0)
+    b.words:SetJustifyH("RIGHT")
+    b.words:SetWordWrap(false)
+    b:SetScript("OnEnter", function(self) self.lit:Show() end)
+    b:SetScript("OnLeave", function(self) self.lit:Hide(); Leaving() end)
+    b:SetScript("OnClick", function() Shut(); func() end)
+    return b
+end
+
+local function Menu()
+    if not (ns.ui and ns.ui.Big and ns.kit) then return end
+    if not menu then
+        local K = ns.kit
+        menu = CreateFrame("Frame", "PocketTweaksMinimapMenu", UIParent)
+        menu:Hide()
+        menu:SetFrameStrata("DIALOG")
+        menu:SetClampedToScreen(true)
+        menu:EnableMouse(true)
+        K.Fill(menu, { 0.043, 0.043, 0.055, 0.97 }):SetAllPoints()
+        K.Edge(menu, 1, 1, 1, 0.14)
+        menu.lines = {}
+        local y = 5
+        for _, m in ipairs(ns.ui.Big()) do
+            local b = MenuLine(y, m.name or m.key, m.Open)
+            b.mod = m
+            menu.lines[#menu.lines + 1] = b
+            y = y + HIGH
+        end
+        local all = MenuLine(y, "All tweaks", function() ns.ToggleUI(true) end)
+        all.icon:SetTexture(HAT)
+        all.icon:SetTexCoord(0, 1, 0, 1)
+        menu.all = all
+        y = y + HIGH + 4
+        local hint = K.Text(menu, 11, K.C.dim)
+        hint:SetPoint("TOPLEFT", menu, "TOPLEFT", 11, -y)
+        hint:SetText("Drag to move, right-click to hide")
+        menu:SetSize(WIDE, y + 20)
+        menu:SetScript("OnLeave", Leaving)
+    end
+    for _, b in ipairs(menu.lines) do ns.ui.FillTile(b) end
+    -- on the side of the button that has the room
+    local x, y = button:GetCenter()
+    local w, h = UIParent:GetWidth(), UIParent:GetHeight()
+    local scale = (button:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
+    local right, high = (tonumber(x) or 0) * scale > (tonumber(w) or 0) / 2, (tonumber(y) or 0) * scale > (tonumber(h) or 0) / 2
+    menu:ClearAllPoints()
+    menu:SetPoint((high and "TOP" or "BOTTOM") .. (right and "RIGHT" or "LEFT"), button, (high and "BOTTOM" or "TOP") .. (right and "RIGHT" or "LEFT"), 0, high and -2 or 2)
+    menu:Show()
+end
+ns.MinimapMenu = function() return menu end
+
 local function Make()
     if button or not Minimap then return end
     button = CreateFrame("Button", "PocketTweaksMinimapButton", Minimap)
@@ -80,6 +164,7 @@ local function Make()
     button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     button:RegisterForDrag("LeftButton")
     button:SetScript("OnClick", function(_, which)
+        Shut()
         if which == "RightButton" then
             ns.MinimapButton(false)
             ns.say("minimap button hidden. /pt minimap brings it back.")
@@ -87,20 +172,15 @@ local function Make()
             ns.ToggleUI()
         end
     end)
-    button:SetScript("OnDragStart", function(self) self:SetScript("OnUpdate", Follow) end)
-    button:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
-    button:SetScript("OnEnter", function(self)
+    button:SetScript("OnDragStart", function(self) dragging = true; Shut(); self:SetScript("OnUpdate", Follow) end)
+    button:SetScript("OnDragStop", function(self) dragging = nil; self:SetScript("OnUpdate", nil) end)
+    button:SetScript("OnEnter", function()
         lit:Show()
-        if not GameTooltip then return end
-        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-        GameTooltip:SetText("Pocket Tweaks", 1, 1, 1)
-        GameTooltip:AddLine("Click to open. Drag to move.", 0.8, 0.8, 0.8)
-        GameTooltip:AddLine("Right-click to hide; /pt minimap brings it back.", 0.6, 0.6, 0.63)
-        GameTooltip:Show()
+        if not dragging then Menu() end
     end)
     button:SetScript("OnLeave", function()
         lit:Hide()
-        if GameTooltip then GameTooltip:Hide() end
+        Leaving()
     end)
     Place()
 end
@@ -118,6 +198,7 @@ function ns.MinimapButton(show)
         Make()
         if button then button:Show(); Place() end
     elseif button then
+        Shut()
         button:Hide()
     end
     if ns.ui and ns.ui.Refresh then ns.ui.Refresh() end

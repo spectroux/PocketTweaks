@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.12.1
+
+Consumables, and a tidier window. 0.11.0 and 0.12.0 were not released; what they brought is here.
+
+Consumables (new, off until you tick it) is the newest part and has had the least time in game. If something is off, say so on [Discord](https://discord.gg/4pSBaJEktU).
+
+- `/pt consumables` opens its window: a list each for raid night, dungeons and levelling, and more of your own. How many to bring is worked out from the hours, with spares for wipes. It shows what is on you with the time left, what is missing and what is short.
+- Start from what is on you now, from items you drop in, or from the list for your spec. The damage specs' lists come from the WoWSims simulator; the healing and tanking ones are picked by hand and say so.
+- What is missing stands on the screen as buttons to click, out of a fight. A ready check brings them up too. `/pt consumables show always | ready | off`.
+- A shopping list beside the auction house: click a line to search for it, and it ticks itself off as you buy. It can go to Auctionator, or be copied as text.
+- In a city, one line says when you are short.
+
+The window:
+
+- Seven groups that open and fold, each with how many of it are switched on. The groups you leave open stay open.
+- All and On beside the search box: every tweak, or only those that are switched on.
+- Trinkets and Consumables have a tile at the top that opens their own window.
+- Point at the minimap button for a small menu with the same two and all the tweaks.
+
+And the rest:
+
+- Character window: "Take it off", last in a slot's list, puts what you wear there into your bags.
+- Restock at merchants: water and plain food on the list step up as you level. `/pt restock exact <item>` keeps buying that very one.
+- Trinkets: Shift-drag moves the buttons on screen by their words as well.
+
 ## 0.10.1
 
 Small fixes, most of them so the add-on does less work in a fight.
